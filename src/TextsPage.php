@@ -79,6 +79,15 @@ final class TextsPage {
 			}
 		}
 
+		$labels = array(
+			'title'   => __( 'Pickup: name', 'linguacart-for-woocommerce' ),
+			'name'    => __( 'Pickup: name of a location', 'linguacart-for-woocommerce' ),
+			'details' => __( 'Pickup: details of a location', 'linguacart-for-woocommerce' ),
+		);
+		foreach ( Pickup::texts() as $key => $text ) {
+			$add( $key, __( 'Shipping methods', 'linguacart-for-woocommerce' ), $labels[ $text['field'] ], $text['original'], 'details' === $text['field'] ? 'html' : 'text' );
+		}
+
 		$emails = __( 'Customer emails', 'linguacart-for-woocommerce' );
 		$add( 'email_footer', $emails, __( 'Footer text', 'linguacart-for-woocommerce' ), get_option( 'woocommerce_email_footer_text', '' ), 'html' );
 		foreach ( WC()->mailer()->get_emails() as $email ) {

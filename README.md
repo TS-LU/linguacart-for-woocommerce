@@ -17,6 +17,7 @@ price and orders stay with one product. Only its texts are translated.
 - translations are entered next to the original. A missing one shows the default language, and search engines are
   kept away from pages that are not translated
 - cart, checkout and account in the language of the page, customer emails in the language of the order
+- the search finds translated titles and descriptions
 - a list of missing translations, export and import of all of them as one CSV file
 
 **Book editions**
@@ -38,6 +39,7 @@ It sends no data to other services, sets no cookies and does not track. Nothing 
 - WordPress 7.1, PHP 8.1 and WooCommerce
 - Polylang for translated pages. The free version is enough. Book editions work without it
 - in Polylang: the language as a directory in the address, and none for the default language
+- a network of several sites works with sites in subdirectories
 
 Do not use it together with Polylang for WooCommerce, which keeps a product per language.
 

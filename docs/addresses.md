@@ -78,9 +78,33 @@ as with other themes.
 The classic product search of WooCommerce searches in the language of the page, and a review leads back
 to the product page it was written on. Both use the address of the page, not a cookie.
 
+A search finds the translated title, short and long description in the language of the page, and the original texts
+as well: a customer may know the original title. Texts of a third language are not found. Words with a minus, the
+order of the results, and numbers and prices in the filters follow the same rule.
+
+- The search field of most themes searches in all kinds of content. Polylang limits it to posts of the language, so it
+  found no products at all. Now products are included, pages and posts stay limited to the language.
+- The Store API searches titles only, with `lang` also the translated ones.
+- Searches in the admin and by other plugins outside of shop pages find the original texts, as before.
+- A search plugin with an index of its own does not know the translations.
+
 ## Without Polylang
 
 Switching Polylang off rebuilds the address rules, so the language addresses end at once.
+
+## Networks
+
+Each shop of a WordPress network has its own languages, default language, translations, editions and settings. The
+plugin can be switched on for the whole network or for single sites. A site without Polylang runs in its own language.
+
+- Checked with sites in subdirectories. A site must not have the name of a language of the first one: `/en/` can only
+  be one of them. Subdomains for sites are not checked, subdomains for languages are not supported.
+- Accounts belong to the network, and so does the language noted for their emails. A shop that does not have it writes
+  in its default language. Orders have a language of their own.
+- Deleting the plugin deletes the data of those shops only that have ticked **Delete data**. The language of accounts
+  stays in a network.
+- Code that goes through the sites with `switch_to_blog()` gets the addresses and stored translations of each site. It
+  needs Polylang on the site it starts from.
 
 ## Page cache
 
@@ -97,6 +121,5 @@ Settings > Permalinks wins.
 ## Not yet
 
 - translated slugs
-- search finds original texts only
 
 All limits: [later.md](later.md).

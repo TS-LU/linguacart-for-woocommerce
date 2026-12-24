@@ -7,12 +7,36 @@ defined( 'ABSPATH' ) || exit;
 /** Expects Polylang with the language as a directory and the default language without one. */
 final class PolylangProvider implements LanguageProvider {
 	/**
-	 * With the shop page as front page, Polylang limits the product list to posts of the language.
-	 * Products have none here, so the list would stay empty.
+	 * Polylang limits two kinds of lists to posts of the language: the product list with the shop page
+	 * as front page, and a search in all kinds of content, like the search field of most themes.
+	 * Products have no language here, so there would be none.
 	 */
 	public function keep_products( \WP_Query $query ): void {
-		if ( ! $query->is_main_query() || 'product' !== $query->get( 'post_type' ) || pll_is_translated_post_type( 'product' ) ) {
+		if ( ! $query->is_main_query() || pll_is_translated_post_type( 'product' ) ) {
 			return;
+		}
+		$types    = array_filter( (array) $query->get( 'post_type' ) );
+		$products = array( 'product' ) === array_values( $types );
+		if ( ! $products ) {
+			if ( ! $query->is_search() || ( $types && ! array_intersect( array( 'any', 'product' ), $types ) ) ) {
+				return;
+			}
+			$language = (int) pll_current_language( 'language:term_taxonomy_id' );
+			if ( ! $language ) {
+				return;
+			}
+			// Everything else stays limited to the language.
+			add_filter(
+				'posts_where',
+				static function ( $where, $current = null ) use ( $query, $language ) {
+					global $wpdb;
+					return $current === $query
+						? $where . $wpdb->prepare( " AND ( {$wpdb->posts}.post_type = 'product' OR EXISTS ( SELECT 1 FROM {$wpdb->term_relationships} lcl WHERE lcl.object_id = {$wpdb->posts}.ID AND lcl.term_taxonomy_id = %d ) )", $language )
+						: $where;
+				},
+				10,
+				2
+			);
 		}
 		$clauses = $query->get( 'tax_query' );
 		if ( is_array( $clauses ) ) {
@@ -57,7 +81,7 @@ final class PolylangProvider implements LanguageProvider {
 	}
 
 	public function localize_url( string $url, string $language ): string {
-		if ( '' === $language || $language === $this->default_language() ) {
+		if ( '' === $language || $language === $this->default_language() || ! self::runs_here() ) {
 			return $url;
 		}
 		// The stored option, because Polylang filters home_url() by language.
@@ -72,6 +96,15 @@ final class PolylangProvider implements LanguageProvider {
 			return $url;
 		}
 		return $home . '/' . $language . '/' . $path;
+	}
+
+	/** A request can switch to a site of the network without Polylang, whose addresses have no language. */
+	private static function runs_here(): bool {
+		if ( ! is_multisite() || ! ms_is_switched() ) {
+			return true;
+		}
+		$active = array_merge( (array) get_option( 'active_plugins', array() ), array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) );
+		return (bool) preg_grep( '#^polylang[^/]*/#', $active );
 	}
 
 	public function page_translation( int $page_id, string $language ): int {

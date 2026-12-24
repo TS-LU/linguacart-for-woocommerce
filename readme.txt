@@ -61,6 +61,10 @@ Yes, with WP-CLI: `wp linguacart editions convert`. It shows what would happen u
 
 The language as a directory, for example /en/, and none for the default language. Subdomains and separate domains are not supported.
 
+= Does it work in a network of several sites? =
+
+Yes, with sites in subdirectories. Each shop has its own languages, translations and settings. A site must not have the name of a language, for example /en/. Networks with subdomains are not checked.
+
 = Polylang sets a language cookie. Can I switch it off? =
 
 Yes, add `define( 'PLL_COOKIE', false );` to wp-config.php.
@@ -71,7 +75,7 @@ They stay, unless you tick "Delete data" under WooCommerce > Settings > Products
 
 = What are the known limits? =
 
-The search finds original texts only, addresses use the same product name in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
+Addresses use the same product name in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
 
 == Screenshots ==
 

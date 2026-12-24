@@ -80,6 +80,6 @@ All translations as one file: [import-export.md](import-export.md).
 - values of attributes that belong to one product. Use global attributes, as [editions](editions.md) do
 - slugs: all languages use the same
 - category descriptions returned by the Store API (the category page is translated)
-- search finds original texts only
+- search compares texts, not names of categories, brands or attributes, like WooCommerce itself
 
 All limits: [later.md](later.md).

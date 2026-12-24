@@ -13,11 +13,11 @@ cd tests/m0 && npm ci && npm run check        # terminal 2
 docker stop linguacart-m0
 ```
 
-`npm run check` runs `check.mjs` (checkout), `routing.mjs` (addresses), `themes.mjs` (a theme without WooCommerce support), `devices.mjs` (phone, tablet, PC),
+`npm run check` runs `check.mjs` (checkout), `routing.mjs` (addresses), `search.mjs` (search), `themes.mjs` (a theme without WooCommerce support), `devices.mjs` (phone, tablet, PC),
 `content.mjs` (translations), `checkout.mjs` (purchases and emails), `emails.mjs` (every customer email in
 every language), `paths.mjs` (the same email whatever sends it), `editions.mjs` (book editions), `editions-buy.mjs` (several
-editions in one order, with downloads), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
-pre-orders and external products), `exchange.mjs` (import and export), `hardening.mjs` (texts, saved states and files
+editions in one order, with downloads), `editions-csp.mjs` (editions under a Content-Security-Policy), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
+pre-orders and external products), `orders.mjs` (pickup locations, orders entered in the admin), `exchange.mjs` (import and export), `hardening.mjs` (texts, saved states and files
 that come in another way), `cached-texts.mjs` (object cache, mini cart, shipping names) and `cache.mjs` (page cache).
 They share one shop, so run them one after the other.
 `content.mjs`, `checkout.mjs` and `editions.mjs` change the shop, so run them once per fresh shop. `SHOTS=/some/directory` makes `devices.mjs` keep screenshots.
@@ -31,7 +31,8 @@ With the test shop running, `scripts/plugin-check.sh` runs WordPress Plugin Chec
 `scripts/build-zip.sh` builds the installable ZIP and its checksum in `build/`. The same commit gives the same ZIP.
 
 `WITHOUT_PLUGIN=1 tests/m0/serve.sh` starts the shop without the plugin. `scripts/check-lifecycle.sh` then checks the
-ZIP in it: update from an earlier state, deactivation, deletion with and without its data, first installation.
+ZIP in it: update from an earlier state, deactivation, deletion with and without its data, first installation. At the end
+it turns the shop into a network of three sites and checks the ZIP there (`network.mjs`).
 
 Each CI run keeps the ZIP with its checksum for 30 days under "Artifacts". Only install or pass on the one from a
 run on `main`: a run on a pull request builds a preliminary merge, whose ZIP has another checksum. Check it with

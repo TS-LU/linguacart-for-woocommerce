@@ -1,6 +1,6 @@
 {
 	"private": true,
 	"type": "module",
-	"scripts": { "check": "node check.mjs && node routing.mjs && node themes.mjs && node devices.mjs && node content.mjs && node checkout.mjs && node emails.mjs && node paths.mjs && node editions.mjs && node editions-buy.mjs && node printed.mjs && node preorders.mjs && node exchange.mjs && node hardening.mjs && node cached-texts.mjs && node cache.mjs" },
+	"scripts": { "check": "node check.mjs && node routing.mjs && node search.mjs && node themes.mjs && node devices.mjs && node content.mjs && node checkout.mjs && node emails.mjs && node paths.mjs && node editions.mjs && node editions-buy.mjs && node editions-csp.mjs && node printed.mjs && node preorders.mjs && node orders.mjs && node exchange.mjs && node hardening.mjs && node cached-texts.mjs && node cache.mjs" },
 	"devDependencies": { "playwright": "1.66.1" }
 }

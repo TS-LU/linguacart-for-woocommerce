@@ -13,6 +13,8 @@ export const shell = ( command ) => {
 };
 export const wp = ( ...args ) => shell( [ 'wp', '--allow-root', '--path=/var/www/html', ...args ] );
 export const php = ( code ) => wp( 'eval', code );
+// wp-config.php defines the constant twice, and "wp config set" changes only the second place, which has no effect.
+export const debug = ( on ) => shell( [ 'sed', '-i', `s/define( 'WP_DEBUG', ${ ! on } );/define( 'WP_DEBUG', ${ on } );/`, '/var/www/html/wp-config.php' ] );
 export const seed = () => JSON.parse( shell( [ 'cat', '/tmp/seed.json' ] ) );
 
 export const launch = () => chromium.launch( process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {} );

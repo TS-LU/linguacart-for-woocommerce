@@ -25,9 +25,19 @@ final class Editions {
 		add_filter( 'woocommerce_product_get_default_attributes', array( $this, 'default_attributes' ), 20, 2 );
 		// Runs in the classic form and in the block "Add to cart with options".
 		add_action( 'woocommerce_before_variations_form', array( $this, 'print_notice' ) );
+		add_action( 'woocommerce_before_variations_form', array( $this, 'enqueue_template' ) );
 		// Order confirmation and emails, then the account.
 		add_filter( 'woocommerce_order_get_downloadable_items', array( $this, 'name_downloads' ) );
 		add_filter( 'woocommerce_customer_get_downloadable_products', array( $this, 'name_downloads' ) );
+	}
+
+	/** See the script: without it no edition can be chosen under a Content-Security-Policy without unsafe-eval. */
+	public function enqueue_template(): void {
+		if ( '' === self::taxonomy() ) {
+			return;
+		}
+		$file = dirname( __DIR__ ) . '/assets/variation-template.js';
+		wp_enqueue_script( 'linguacart-variation-template', plugins_url( 'assets/variation-template.js', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array( 'wp-util', 'underscore' ), (string) filemtime( $file ), true );
 	}
 
 	/**

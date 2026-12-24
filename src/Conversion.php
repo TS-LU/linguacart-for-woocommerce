@@ -57,10 +57,10 @@ final class Conversion {
 	/** Whether this class is writing the saved state. Nothing else may. */
 	private static bool $saving = false;
 
-	/** @var array<int, bool> Whether an order holds a file that has moved. One answer per request, see payable(). */
+	/** @var array<string, bool> By place(). Whether an order holds a file that has moved. One answer per request, see payable(). */
 	private static array $moved = array();
 
-	/** @var array<int, true> Products that are being deleted, with all they have. */
+	/** @var array<string, true> By place(). Products that are being deleted, with all they have. */
 	private static array $deleting = array();
 
 	public static function register(): void {
@@ -72,7 +72,7 @@ final class Conversion {
 		add_action(
 			'before_delete_post',
 			static function ( $id ): void {
-				self::$deleting[ (int) $id ] = true;
+				self::$deleting[ self::place( (int) $id ) ] = true;
 			}
 		);
 		add_filter( 'woocommerce_is_purchasable', array( self::class, 'purchasable' ), 100, 2 );
@@ -85,12 +85,17 @@ final class Conversion {
 
 	/** The saved state decides on prices, files and whether a book is sold, so only a conversion writes it. */
 	private static function guard( $done, $key, int $post_id = 0 ) {
-		return ! self::$saving && ! isset( self::$deleting[ $post_id ] ) && Translations::same_key( $key, self::BACKUP ) ? false : $done;
+		return ! self::$saving && ! isset( self::$deleting[ self::place( $post_id ) ] ) && Translations::same_key( $key, self::BACKUP ) ? false : $done;
 	}
 
 	private static function guard_row( $done, int $meta_id ) {
 		$row = self::$saving ? null : get_metadata_by_mid( 'post', $meta_id );
 		return $row ? self::guard( $done, $row->meta_key, (int) $row->post_id ) : $done;
+	}
+
+	/** The sites of a network number their products and orders each on their own. */
+	private static function place( int $id ): string {
+		return get_current_blog_id() . ':' . $id;
 	}
 
 	/** Runs a change of the saved state. */
@@ -137,7 +142,7 @@ final class Conversion {
 		}
 		// The conversion may have begun after this request read the product, so the database is asked again.
 		// The order is saved by now: a conversion that begins later finds it and stops itself.
-		unset( self::$moved[ $order->get_id() ] );
+		unset( self::$moved[ self::place( $order->get_id() ) ] );
 		foreach ( $order->get_items() as $item ) {
 			if ( $item instanceof \WC_Order_Item_Product ) {
 				wp_cache_delete( $item->get_product_id(), 'post_meta' );
@@ -154,7 +159,7 @@ final class Conversion {
 	}
 
 	private static function file_moved( \WC_Order $order ): bool {
-		return self::$moved[ $order->get_id() ] ??= (bool) array_filter(
+		return self::$moved[ self::place( $order->get_id() ) ] ??= (bool) array_filter(
 			$order->get_items(),
 			static fn( $item ): bool => $item instanceof \WC_Order_Item_Product && ! $item->get_variation_id() && ! empty( self::backup( $item->get_product_id() )['properties']['downloadable'] )
 		);

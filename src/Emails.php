@@ -23,7 +23,7 @@ final class Emails {
 	/** @var array<int, array{key: string, depth: int}> How many emails were open when a job began. */
 	private array $marks = array();
 
-	public function __construct( private LanguageProvider $provider, private ShopTexts $texts ) {}
+	public function __construct( private LanguageProvider $provider, private ShopTexts $texts, private Pickup $pickup ) {}
 
 	public function register(): void {
 		add_filter( 'woocommerce_allow_switching_email_locale', array( $this, 'open' ), 1, 2 );
@@ -33,6 +33,8 @@ final class Emails {
 
 		add_filter( 'woocommerce_order_item_get_name', array( $this, 'item_name' ), 20, 2 );
 		add_filter( 'woocommerce_order_item_get_method_title', array( $this, 'method_title' ), 20, 2 );
+		add_filter( 'woocommerce_order_item_get_pickup_location', fn( $text, $item = null ) => $this->pickup_text( $text, $item, 'name' ), 20, 2 );
+		add_filter( 'woocommerce_order_item_get_pickup_details', fn( $text, $item = null ) => $this->pickup_text( $text, $item, 'details' ), 20, 2 );
 		add_filter( 'woocommerce_order_get_payment_method_title', array( $this, 'payment_title' ), 20, 2 );
 
 		// Stock warnings go to the shop and are not WooCommerce email objects.
@@ -205,26 +207,39 @@ final class Emails {
 	}
 
 	/**
-	 * Product and shipping names of an order are stored in its language. Emails in another one get
-	 * theirs, but only for names that come from a translation: one changed by hand stays.
+	 * Names in an order are stored in the language it was placed in, or as the originals where the
+	 * shop entered it. An email in another language gets its own, but only for names that come from
+	 * a translation or an original: one changed by hand stays.
 	 */
 	public function item_name( $name, $item ) {
-		$order = $this->foreign_order( $item->get_order_id() );
-		if ( ! $order ) {
+		if ( ! $this->shown_order( $item->get_order_id() ) ) {
 			return $name;
 		}
-		if ( $item instanceof \WC_Order_Item_Product ) {
-			$product = $item->get_product();
-			if ( ! $product || Language::run( $this->provider, $this->order_language( $order ), fn() => $product->get_name() ) !== $name ) {
-				return $name;
-			}
-			return $product->get_name();
+		if ( ! $item instanceof \WC_Order_Item_Product ) {
+			return $item instanceof \WC_Order_Item_Shipping ? $this->shipping_name( (string) $name, $item ) : $name;
 		}
-		return $item instanceof \WC_Order_Item_Shipping ? $this->shipping_name( (string) $name, $item ) : $name;
+		$product = $item->get_product();
+		$wanted  = $product ? $product->get_name() : $name;
+		if ( $wanted === $name ) {
+			return $name;
+		}
+		foreach ( $this->provider->languages() as $language ) {
+			if ( Language::run( $this->provider, $language, fn() => $product->get_name() ) === $name ) {
+				return $wanted;
+			}
+		}
+		return $name;
 	}
 
 	public function method_title( $title, $item ) {
-		return $this->foreign_order( $item->get_order_id() ) ? $this->shipping_name( (string) $title, $item ) : $title;
+		return $this->shown_order( $item->get_order_id() ) ? $this->shipping_name( (string) $title, $item ) : $title;
+	}
+
+	/** Name or details of a pickup location. */
+	public function pickup_text( $text, $item, string $field ) {
+		return is_string( $text ) && '' !== $text && $item instanceof \WC_Order_Item_Shipping && $this->shown_order( $item->get_order_id() )
+			? $this->pickup->retranslate( $text, $field )
+			: $text;
 	}
 
 	/**
@@ -347,14 +362,24 @@ final class Emails {
 		return $order instanceof \WC_Order ? $order : null;
 	}
 
-	/** The same, only while the email has another language than the order. */
-	private function foreign_order( int $order_id ): ?\WC_Order {
+	/**
+	 * The same, and orders the shop has entered in the admin on the pages of the customer, above all
+	 * the one to pay. Their names were never seen in another language.
+	 */
+	private function shown_order( int $order_id ): ?\WC_Order {
 		$order = $this->mailed_order( $order_id );
-		return $order && $this->order_language( $order ) !== Language::forced() ? $order : null;
+		if ( $order || $order_id <= 0 || '' !== Language::forced() || '' === Language::display( $this->provider ) ) {
+			return $order;
+		}
+		$order = wc_get_order( $order_id );
+		return $order instanceof \WC_Order && 'admin' === $order->get_created_via() ? $order : null;
 	}
 
 	private function shipping_name( string $stored, \WC_Order_Item_Shipping $item ): string {
-		$method   = $item->get_method_id();
+		$method = $item->get_method_id();
+		if ( 'pickup_location' === $method ) {
+			return $this->pickup->retranslate( $stored, 'label' );
+		}
 		$instance = (int) $item->get_instance_id();
 		$settings = (array) get_option( "woocommerce_{$method}_{$instance}_settings", array() );
 		return $this->retranslate(
@@ -381,7 +406,7 @@ final class Emails {
 		if ( $stored !== $saved && ! in_array( $stored, $given, true ) ) {
 			return $stored;
 		}
-		$wanted = ShopTexts::translation( $key, Language::forced() );
+		$wanted = ShopTexts::translation( $key, Language::display( $this->provider ) );
 		if ( '' === $wanted ) {
 			$wanted = '' === $original ? $by_default() : $original;
 		}

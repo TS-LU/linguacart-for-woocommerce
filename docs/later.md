@@ -4,7 +4,9 @@ None of these loses data. They are candidates for 1.x, in no order.
 
 **Search and lists**
 
-- search finds original texts only, not translations
+- with thousands of products and long texts a search with several words takes some seconds: up to 6 with 5000 products
+  whose texts of 5 KB all contain the words, 1.5 with one word
+- the classic rating filter counts only products whose original text has the words. WooCommerce offers no way to change it
 - category descriptions returned by the Store API are the originals. The category page is translated
 - product lists link to the book, they do not name the edition
 
@@ -12,17 +14,16 @@ None of these loses data. They are candidates for 1.x, in no order.
 
 - slugs are the same in all languages
 - values of attributes that belong to one product are not translated. Use global attributes
-
 - the sitemap checks for every product whether it is translated, at each request. With 5000 products and long texts in
   three more languages the index takes about 1.5 seconds. Keeping the result would make it faster
 - with Yoast SEO, Rank Math or All in One SEO, their sitemaps list the addresses of the default language only
 
 **Checkout and orders**
 
-- names, details and addresses of pickup locations in the checkout block. The method "Local pickup" of a shipping
-  zone can be translated
+- addresses of pickup locations are the same in all languages. An email to the shop shows a location as the customer
+  read it where two locations have the same translation
 - payment plugins with their own block data beyond name and description
-- a language cannot be chosen for an order created in the admin, it uses the default language
+- an order entered in the admin does not take over the language of the customer's account, it has to be chosen
 - order notes written during a checkout are in the customer's language
 
 **Editions**
@@ -35,6 +36,6 @@ None of these loses data. They are candidates for 1.x, in no order.
 - the block editor for emails of WooCommerce, the texts YITH Pre-Order writes itself, and emails of WooCommerce
   features that are off by default
 - Polylang with subdomains, separate domains or a prefix for the default language, which is not supported
-- networks of several sites with subdomains, page cache plugins other than WP Super Cache, object caches other than
+- networks whose sites have subdomains or domains of their own, page cache plugins other than WP Super Cache, object caches other than
   Redis, shops without HPOS
 - real payments and real email delivery

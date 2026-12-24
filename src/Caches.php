@@ -17,8 +17,8 @@ final class Caches {
 
 	public function register(): void {
 		// Object cache: categories on a classic shop page, and the product and review widgets.
-		add_filter( 'woocommerce_get_product_subcategories_cache_key', fn( $key ) => $key ? $this->key( (string) $key, 'terms' ) : $key, 20 );
-		add_filter( 'woocommerce_cached_widget_id', fn( $key ) => $this->key( (string) $key, 'posts', 'terms', 'comments' ), 20 );
+		add_filter( 'woocommerce_get_product_subcategories_cache_key', fn( $key ) => $key ? $this->key( 'product_cat', (string) $key, 'terms' ) : $key, 20 );
+		add_filter( 'woocommerce_cached_widget_id', fn( $key ) => $this->key( 'widget', (string) $key, 'posts', 'terms', 'comments' ), 20 );
 
 		foreach ( array( 'product_cat', 'product_brand' ) as $taxonomy ) {
 			add_filter( 'option_' . self::TREE . $taxonomy, fn( $map ) => $this->with_names( $map, $taxonomy ) );
@@ -55,9 +55,26 @@ final class Caches {
 	/**
 	 * WooCommerce deletes only the keys it knows. So the time of the last change is part of the key,
 	 * the way WordPress does it for its own queries. It also changes with a translation.
+	 *
+	 * These copies have no expiry. A persistent cache would keep one more after every change, so the
+	 * key in use is noted beside them, and the copy under the one before is deleted.
+	 *
+	 * @param string $group Cache group the copy is in.
 	 */
-	private function key( string $key, string ...$groups ): string {
-		return implode( ':', array( $key, Language::display( $this->provider ), ...array_map( 'wp_cache_get_last_changed', $groups ) ) );
+	private function key( string $group, string $key, string ...$changes ): string {
+		$name = $key . ':' . Language::display( $this->provider );
+		$now  = implode( ':', array( $name, ...array_map( 'wp_cache_get_last_changed', $changes ) ) );
+		if ( wp_using_ext_object_cache() ) {
+			$noted  = $name . ':linguacart_key';
+			$before = wp_cache_get( $noted, $group );
+			if ( $before !== $now ) {
+				if ( is_string( $before ) ) {
+					wp_cache_delete( $before, $group );
+				}
+				wp_cache_set( $noted, $now, $group );
+			}
+		}
+		return $now;
 	}
 
 	/** The tree with the names a page would show now, whatever language it was stored in. */

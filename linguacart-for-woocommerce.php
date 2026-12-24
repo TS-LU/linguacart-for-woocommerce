@@ -21,11 +21,14 @@ require __DIR__ . '/src/PolylangProvider.php';
 require __DIR__ . '/src/SiteProvider.php';
 require __DIR__ . '/src/Language.php';
 require __DIR__ . '/src/ShopTexts.php';
+require __DIR__ . '/src/Pickup.php';
 require __DIR__ . '/src/Emails.php';
+require __DIR__ . '/src/OrderLanguage.php';
 require __DIR__ . '/src/TextsPage.php';
 require __DIR__ . '/src/Plugin.php';
 require __DIR__ . '/src/Routing.php';
 require __DIR__ . '/src/SearchEngines.php';
+require __DIR__ . '/src/Search.php';
 require __DIR__ . '/src/Checkout.php';
 require __DIR__ . '/src/Translations.php';
 require __DIR__ . '/src/Content.php';
@@ -85,6 +88,7 @@ add_action(
 		$routing->register();
 		$engines = new \LinguaCart\SearchEngines( $provider, $routing );
 		$engines->register();
+		( new \LinguaCart\Search( $provider ) )->register();
 		add_action( 'pre_get_posts', array( $provider, 'keep_products' ), 100 );
 		add_action(
 			'init',
@@ -104,8 +108,11 @@ add_action(
 		( new \LinguaCart\Caches( $provider ) )->register();
 		( new \LinguaCart\Admin( $provider ) )->register();
 		$texts  = new \LinguaCart\ShopTexts( $provider );
-		$emails = new \LinguaCart\Emails( $provider, $texts );
+		$pickup = new \LinguaCart\Pickup( $provider );
+		$emails = new \LinguaCart\Emails( $provider, $texts, $pickup );
 		$texts->register();
+		$pickup->register();
+		( new \LinguaCart\OrderLanguage( $provider ) )->register();
 		$emails->register();
 		$page = new \LinguaCart\TextsPage( $provider, $texts );
 		$page->register();
@@ -123,16 +130,38 @@ add_action(
 	20
 );
 
+/**
+ * Address rules depend on the language list, so they are rebuilt on the next request. For a whole
+ * network WordPress reports a change once, on the site it was made on.
+ */
+function linguacart_reset_rules( bool $network ): void {
+	if ( ! $network || ! is_multisite() ) {
+		delete_option( 'rewrite_rules' );
+		return;
+	}
+	$sites = get_sites(
+		array(
+			'fields'     => 'ids',
+			'network_id' => get_current_network_id(),
+			'number'     => 0,
+		)
+	);
+	foreach ( $sites as $site ) {
+		delete_blog_option( $site, 'rewrite_rules' );
+	}
+}
+
 // Switching Polylang off would leave its languages in the rules, answered in the default language.
 add_action(
 	'deactivated_plugin',
-	static function ( $plugin ): void {
+	static function ( $plugin, $network = false ): void {
 		if ( str_starts_with( (string) $plugin, 'polylang' ) ) {
-			delete_option( 'rewrite_rules' );
+			linguacart_reset_rules( (bool) $network );
 		}
-	}
+	},
+	10,
+	2
 );
 
-// Rules depend on the language list, so they are rebuilt on the next request.
-register_activation_hook( __FILE__, static fn() => delete_option( 'rewrite_rules' ) );
-register_deactivation_hook( __FILE__, static fn() => delete_option( 'rewrite_rules' ) );
+register_activation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );
+register_deactivation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );

@@ -150,8 +150,12 @@ final class Content {
 	}
 
 	public function term( $term ) {
+		// The taxonomy first: asking for the language reads terms of Polylang, which come back here.
+		if ( ! $term instanceof \WP_Term || ! Translations::is_shop_taxonomy( $term->taxonomy ) ) {
+			return $term;
+		}
 		$language = $this->language();
-		if ( '' === $language || ! $term instanceof \WP_Term || ! Translations::is_shop_taxonomy( $term->taxonomy ) ) {
+		if ( '' === $language ) {
 			return $term;
 		}
 		$name = Translations::term( $term->term_id, 'name', $language );

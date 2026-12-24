@@ -12,6 +12,25 @@ Texts that WooCommerce keeps no longer show in the language of whoever came firs
 - the classic mini cart after a change of language, kept in the browser
 - shipping methods with their default name after a change of language, kept in the session
 
+A persistent object cache no longer collects old copies of the classic widgets and category lists with every change.
+
+Networks of several sites, in subdirectories:
+
+- switching the plugin or Polylang on or off for the whole network renews the address rules of every site
+- saved states of products and orders with the same number in two shops are kept apart within a request
+- a site without Polylang gets no language addresses from a request that switched to it, and a translation saved from
+  another site renews the filter numbers of its own shop
+- the first language of a shop can be added with WP-CLI while the plugin is active; before, this ran out of memory
+
+Book editions can be chosen under a Content-Security-Policy without `unsafe-eval`. Before, WooCommerce's script stopped
+and the edition was not taken over.
+
+Pickup and orders entered in the admin:
+
+- Name, locations and details of the pickup in the checkout block can be translated under WooCommerce > Shop texts.
+- An order has the field "Language of the customer" in the admin. Emails follow it. The email with the link to pay and the
+  page to pay show translated names for orders entered in the admin.
+
 Preparing the submission to the plugin directory:
 
 - Folder, main file, text domain and ZIP are named `linguacart-for-woocommerce`, like the address in the directory.
@@ -22,6 +41,13 @@ Preparing the submission to the plugin directory:
   checkout block gets status 409.
 - What a conversion has saved is also protected from keys that only the database takes for the same one.
 - `SECURITY.md`, pictures for the directory, and a readme with questions and answers.
+
+Search finds translations:
+
+- A search finds the translated title and descriptions in the language of the page, next to the original ones. This also
+  holds for the numbers in the classic filters and the Store API.
+- The filter blocks of a product list with fixed search words show the numbers of the language of the page.
+- The search field of most themes finds products again. With Polylang it found none, in no language.
 
 Search engines see translated pages only:
 

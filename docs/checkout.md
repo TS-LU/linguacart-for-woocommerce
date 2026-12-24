@@ -15,12 +15,16 @@ payment webhook, the admin and its profile language, REST, WP-Cron, Action Sched
 loads the translation files of the request's language in every `admin-ajax.php` request, background
 queues included; LinguaCart switches that off while it builds an email.
 
-Orders without a stored language (created in the admin, or older than the plugin) use the default
+An order entered in the admin has the field **Language of the customer**. It can be changed later, also for orders of the
+shop, and counts for every email from then on. Without a choice, and for orders older than the plugin, it is the default
 language.
 
 Order lines keep the names of the order's language. In emails to the shop, product and shipping names are
 shown in the default language. A name that is not the one of the order's language, for example one changed
 by hand in the admin, stays as stored. The order screen in the admin shows what is stored.
+
+An order entered in the admin stores the original names. The email with the link to pay, the page to pay and the other
+pages of the customer show the translated ones.
 
 A payment name is the one of the page the order was paid on. In an email it is shown in the language of
 the email if it is the name of the default language or one of your translations.
@@ -32,7 +36,9 @@ their translations under **WooCommerce > Shop texts**:
 
 - consent text of the checkout block and of the classic checkout, privacy texts, order button
 - name, description and instructions of each enabled payment method
-- name of each shipping method
+- name of each shipping method, and with pickup in the checkout block its name and the name and details of each
+  location. A changed name or detail in WooCommerce needs its translation again, so that a customer is never sent to
+  the wrong place. Addresses are not translated
 - subject, heading and additional content of each enabled customer email, and the email footer. Partial and
   full refunds have their own subject and heading. Additional content may have several lines and links.
 - terms and privacy page per language. Without a choice the translation of the page in Polylang is used.
@@ -74,6 +80,9 @@ cron and for a new account. Emails are caught in the test shop, none is sent.
 languages, one per process and many in one process, with WooCommerce's own texts and with the shop's:
 subject, heading, additional content and language of the body.
 
+`tests/m0/orders.mjs`: pickup locations from the settings to the emails, orders entered in the admin with a language, the
+email with the link to pay and the page to pay.
+
 `tests/m0/paths.mjs`: a payment or status change over every way it can reach the shop, each a real request
 or run, by an administrator with an English profile and without a user. The emails to the customer and to
 the shop are compared as a whole with the ones WP-CLI sends. It also sends emails while another text is being
@@ -82,10 +91,9 @@ built and emails whose template throws an exception: afterwards the language is 
 ## Not yet
 
 - order notes written during a checkout are in the customer's language
-- names of pickup locations in the checkout block
+- the language of an account is not taken over for an order entered in the admin
 - payment plugins with their own block data beyond name and description
 - not checked: the block editor for emails of WooCommerce, emails of YITH Pre-Order, and emails of
   WooCommerce features that are off by default (stock notifications, review requests, fulfilment, withdrawal)
-- a language cannot be chosen for an order created in the admin
 
 All limits: [later.md](later.md).

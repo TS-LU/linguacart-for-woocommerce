@@ -1,6 +1,6 @@
 // Finished texts that WooCommerce keeps: in an object cache, an option, the session and the browser.
 // Whoever comes first, in whatever language, must not decide what the others read.
-import { prefixes, shell, wp, php, check, done, get, launch, base } from './lib.mjs';
+import { prefixes, shell, wp, php, check, debug, done, get, launch, base } from './lib.mjs';
 
 // Data of its own: the checks before this one change the shop. The names sort first and are the newest.
 const data = JSON.parse( php( `
@@ -32,9 +32,7 @@ const part = ( html, start, end ) => {
 wp( 'theme', 'activate', 'storefront' );
 wp( 'option', 'update', 'woocommerce_shop_page_display', 'both' );
 // WooCommerce keeps the tree of the category filter only outside of debug mode, like a real shop.
-// wp-config.php defines the constant twice, and "wp config set" changes only the second place, which has no effect.
-const debug = ( from, to ) => shell( [ 'sed', '-i', `s/define( 'WP_DEBUG', ${ from } );/define( 'WP_DEBUG', ${ to } );/`, '/var/www/html/wp-config.php' ] );
-debug( 'true', 'false' );
+debug( false );
 widget( 'woocommerce_products', '--title=Buecher', '--number=10' );
 widget( 'block', `--content=<!-- wp:woocommerce/product-filters --><div class="wp-block-woocommerce-product-filters"><!-- wp:woocommerce/product-filter-taxonomy {"taxonomy":"product_cat","hideEmpty":false} --><div class="wp-block-woocommerce-product-filter-taxonomy"><!-- wp:woocommerce/product-filter-checkbox-list /--></div><!-- /wp:woocommerce/product-filter-taxonomy --></div><!-- /wp:woocommerce/product-filters -->` );
 if ( ! cacheWasOn ) {
@@ -88,6 +86,24 @@ try {
 	judge( 'after a changed translation', 'en', await read( 'en' ), { en: 'Renamed novels' } );
 	php( `update_term_meta( ${ category }, '_linguacart_name_en', 'Aa novels' );` );
 
+	// Copies without an expiry must not pile up in the object cache with every change.
+	const copies = () => shell( [ 'redis-cli', '--scan', '--pattern', '*' ] ).split( '\n' ).filter( ( key ) => /:(widget|product_cat):/.test( key ) ).sort();
+	const visit = async () => {
+		for ( const lang of [ 'de', 'en' ] ) {
+			await read( lang );
+		}
+	};
+	await visit();
+	const before = copies();
+	check( 'test data: the object cache holds widgets and categories', before.some( ( key ) => key.includes( ':widget:' ) ) && before.some( ( key ) => key.includes( ':product_cat:' ) ), before.join( ' ' ).slice( 0, 500 ) );
+	for ( const price of [ 6, 7, 8 ] ) {
+		php( `$p = wc_get_product( ${ book } ); $p->set_regular_price( '${ price }' ); $p->save(); wp_update_term( ${ category }, 'product_cat', array( 'description' => '${ price }' ) );` );
+		await visit();
+	}
+	const after = copies();
+	check( 'three changes leave no old copies', after.length === before.length && after.join() !== before.join(), `${ before.length } before, ${ after.length } after: ${ after.join( ' ' ) }`.slice( 0, 900 ) );
+	judge( 'after three changes', 'en', await read( 'en' ) );
+
 	// The classic mini cart, kept in the browser. German, English and back, with a change in between.
 	const context = await browser.newContext( { baseURL: base } );
 	const page = await context.newPage();
@@ -140,7 +156,7 @@ try {
 		shell( [ 'sh', '-c', 'redis-cli shutdown nosave || true' ] );
 	}
 	php( `wp_delete_post( ${ book }, true ); wp_delete_term( ${ category }, 'product_cat' ); WC_Shipping_Zones::delete_zone( ${ zone } ); $GLOBALS['wpdb']->query( "UPDATE {$GLOBALS['wpdb']->prefix}woocommerce_shipping_zones SET zone_order = zone_order - 1000" );` );
-	debug( 'false', 'true' );
+	debug( true );
 	wp( 'option', 'update', 'woocommerce_shop_page_display', display );
 	wp( 'theme', 'activate', theme );
 	own();
