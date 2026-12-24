@@ -38,6 +38,7 @@ require __DIR__ . '/src/Editions.php';
 require __DIR__ . '/src/EditionPrices.php';
 require __DIR__ . '/src/EditionSetup.php';
 require __DIR__ . '/src/EditionsAdmin.php';
+require __DIR__ . '/src/EditionList.php';
 require __DIR__ . '/src/Conversion.php';
 require __DIR__ . '/src/PreOrders.php';
 require __DIR__ . '/src/Details.php';
@@ -65,7 +66,9 @@ add_action(
 			return;
 		}
 		$provider = function_exists( 'pll_current_language' ) ? new \LinguaCart\PolylangProvider() : new \LinguaCart\SiteProvider();
-		( new \LinguaCart\Editions( $provider ) )->register();
+		$editions = new \LinguaCart\Editions( $provider );
+		$editions->register();
+		( new \LinguaCart\EditionList( $editions, $provider ) )->register();
 		( new \LinguaCart\EditionPrices( $provider ) )->register();
 		\LinguaCart\Translations::register();
 		\LinguaCart\Conversion::register();

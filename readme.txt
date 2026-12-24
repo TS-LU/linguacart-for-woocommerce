@@ -25,6 +25,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 
 * Editions by language and format are variations of one product, each with its own price, SKU, ISBN, stock and file.
 * The edition in the language of the page is preselected. Customers can buy several in one order.
+* If you switch it on, a book lists all its editions with a quantity each, and one button adds them to the cart.
 * Printed editions can show delivery time, manufacturer, responsible person and safety information, per shop, product or edition. Which of them your shop needs is for you to check.
 
 **What you need**
