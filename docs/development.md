@@ -1,0 +1,48 @@
+# Development
+
+The checks expect Polylang with the language as a directory in the address and none for the default language, and its
+browser language detection off (Languages > Settings > URL modifications). The test shop is set up that way.
+
+## Checks
+
+The test shop is one throwaway container with invented data, reachable on 127.0.0.1 only.
+
+```sh
+tests/m0/serve.sh                      # terminal 1; RUNNER can name a wrapper for "docker run"
+cd tests/m0 && npm ci && npm run check        # terminal 2
+docker stop linguacart-m0
+```
+
+`npm run check` runs `check.mjs` (checkout), `routing.mjs` (addresses), `themes.mjs` (a theme without WooCommerce support), `devices.mjs` (phone, tablet, PC),
+`content.mjs` (translations), `checkout.mjs` (purchases and emails), `emails.mjs` (every customer email in
+every language), `paths.mjs` (the same email whatever sends it), `editions.mjs` (book editions), `editions-buy.mjs` (several
+editions in one order, with downloads), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
+pre-orders and external products), `exchange.mjs` (import and export), `hardening.mjs` (texts, saved states and files
+that come in another way), `cached-texts.mjs` (object cache, mini cart, shipping names) and `cache.mjs` (page cache).
+They share one shop, so run them one after the other.
+`content.mjs`, `checkout.mjs` and `editions.mjs` change the shop, so run them once per fresh shop. `SHOTS=/some/directory` makes `devices.mjs` keep screenshots.
+
+`SHOP=name PORT=8411` before `tests/m0/serve.sh` and the checks runs a second shop next to the first.
+`OBJECT_CACHE=1` before `serve.sh` gives the shop a persistent object cache, for any of the checks.
+
+`CHROMIUM=/path/to/chrome` uses an installed browser instead of the one Playwright downloads.
+
+With the test shop running, `scripts/plugin-check.sh` runs WordPress Plugin Check on the shipped files.
+`scripts/build-zip.sh` builds the installable ZIP and its checksum in `build/`. The same commit gives the same ZIP.
+
+`WITHOUT_PLUGIN=1 tests/m0/serve.sh` starts the shop without the plugin. `scripts/check-lifecycle.sh` then checks the
+ZIP in it: update from an earlier state, deactivation, deletion with and without its data, first installation.
+
+Each CI run keeps the ZIP with its checksum for 30 days under "Artifacts". Only install or pass on the one from a
+run on `main`: a run on a pull request builds a preliminary merge, whose ZIP has another checksum. Check it with
+`sha256sum -c linguacart-for-woocommerce.zip.sha256` and install it under Plugins > Add New > Upload Plugin.
+
+CI (`.github/workflows/ci.yml`) runs the same steps on a runner of GitHub.
+
+## Working on it
+
+One change per branch and pull request, with code, tests, docs and CHANGELOG.
+Plugin Check must pass without errors. Nothing specific to a single shop goes into the plugin.
+
+Pictures for the plugin directory are in `.wordpress-org/`. They belong into the `assets` folder of its Subversion
+repository, not into the ZIP. `tests/m0/screenshots.mjs` makes them in a fresh test shop.

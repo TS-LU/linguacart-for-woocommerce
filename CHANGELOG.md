@@ -15,7 +15,7 @@ Texts that WooCommerce keeps no longer show in the language of whoever came firs
 Preparing the submission to the plugin directory:
 
 - Folder, main file, text domain and ZIP are named `linguacart-for-woocommerce`, like the address in the directory.
-  Settings, functions, filters and `wp linguacart` keep their names. Deactivate an earlier test version first, see README.
+  Settings, functions, filters and `wp linguacart` have the short name `linguacart`.
 - Failed and cancelled orders no longer block the conversion of books without a file. With a file they block for
   30 days, older ones can be allowed with `--old-orders`. Customers cannot pay for a file that has moved to an edition.
 - A checkout whose book is converted at that moment stops with a message, also when it read the product just before. The
@@ -29,7 +29,7 @@ Search engines see translated pages only:
   out of hreflang and the sitemap. The main text decides, a translated title alone is not enough. Customers can still
   use these pages. The setting "Untranslated pages" opens them. Works with Yoast SEO, Rank Math and All in One SEO.
 
-Stage M5, for the first release:
+Import, export and cleaning:
 
 - Products > Translations lists the texts that lack a translation, and exports and imports all translations as one
   CSV file. `wp linguacart translations export` and `import` do the same. An import never changes an original,
@@ -46,7 +46,7 @@ Stage M5, for the first release:
 - CI installs, updates, deactivates and deletes the ZIP it built in a fresh shop. The same commit gives the same ZIP.
 - Docs: tax on shipping with different tax rates, known limits.
 
-Stage M4, printed editions:
+Printed editions:
 
 - Delivery time, manufacturer, responsible person in the EU and safety information of what is shipped: for the
   shop, a product or an edition, each with translations. Nothing is shown until a text is entered.
@@ -58,7 +58,7 @@ Stage M4, printed editions:
   `linguacart_shop_texts` knows the type `lines`.
 - Checks: guests buy a printed and a digital edition in one order on phone, tablet and PC sizes.
 
-Stage M3, book editions:
+Book editions:
 
 - Editions of a book are variations with the global attributes book language and format. A button in the
   settings, or WP-CLI, creates both with a value per language.
@@ -76,7 +76,7 @@ Stage M3, book editions:
 - An email that fails with an exception no longer leaves its language to the rest of the request.
 - Checks: emails to the shop and German emails are checked for German text, and a missing one is a failure.
 
-Stage M2, checkout:
+Checkout and emails:
 
 - Emails to customers are in the language of the order, also when sent from the admin or by a job. Emails
   to the shop, stock warnings included, are in the default language.
@@ -92,7 +92,7 @@ Stage M2, checkout:
 - Functions for other plugins: `linguacart_order_language`, `linguacart_run_in_language`,
   `linguacart_text`, filter `linguacart_shop_texts`.
 
-Stage M1, addresses:
+Addresses:
 
 - The language switcher leads to the same product, category, tag or shop page in the other language.
 - `hreflang` comes from Polylang, with its W3C codes instead of codes made from the locale.
@@ -107,7 +107,7 @@ Stage M1, addresses:
 - Switching Polylang off removes the language addresses at once.
 - Checks on phone, tablet and PC sizes and with a page cache plugin.
 
-Stage M1, content:
+Translated content:
 
 - Translated product names, short descriptions, descriptions, image alternative texts and attribute names.
 - Translated names and descriptions of product categories, product tags and values of global attributes.
@@ -115,12 +115,12 @@ Stage M1, content:
 - Fields for translations on the product ("Translations" tab), on terms and on global attributes.
 - Stored variation titles, attribute summaries and term names keep the default language.
 
-Stage M0, a spike:
+Basis:
 
 - Product, product category, tag and shop addresses per language, with `hreflang`.
 - Cart, checkout, account and terms pages are recognised in every language.
 - Store API requests carry the page language, and answers use its locale.
 - Only published page translations are used.
 - Orders remember the language they were placed in.
-- Throwaway test shop with checks for the five M0 proofs.
+- Throwaway test shop with browser checks.
 - CI workflow: lint, Plugin Check, checks, ZIP with checksum. Actions pinned to commits, npm lockfile.
