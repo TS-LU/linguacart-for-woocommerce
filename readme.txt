@@ -1,0 +1,88 @@
+=== LinguaCart for WooCommerce ===
+Contributors: tslu
+Tags: woocommerce, multilingual, books, translation, ebooks
+Requires at least: 7.1
+Tested up to: 7.2
+Requires PHP: 8.1
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+One product, a storefront in several languages, and book editions by language and format. Works with Polylang.
+
+== Description ==
+
+LinguaCart is for shops that sell in several languages without keeping a copy of each product per language. Stock, price and orders stay with one product. Only its texts are translated.
+
+**Translated storefront**
+
+* An address per language for products, categories, tags, brands and the shop, with a matching language switcher, hreflang, canonical addresses and sitemap entries.
+* Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language.
+* Cart, checkout and account stay in the language of the page. Customer emails are in the language of the order.
+* All translations can be exported to one CSV file and imported again. A list shows which texts lack one.
+
+**Book editions**
+
+* Editions by language and format are variations of one product, each with its own price, SKU, ISBN, stock and file.
+* The edition in the language of the page is preselected. Customers can buy several in one order.
+* Printed editions can show delivery time, manufacturer, responsible person and safety information, per shop, product or edition. Which of them your shop needs is for you to check.
+
+**What you need**
+
+WooCommerce, and Polylang for translated pages. Book editions work without Polylang. In Polylang, choose the language as a directory in the address and hide it for the default language.
+
+LinguaCart sends no data to other services, sets no cookies and does not track. Translations are your own, nothing is translated automatically.
+
+LinguaCart is an independent plugin. It is not affiliated with, endorsed or sponsored by Automattic, WooCommerce or Polylang. WooCommerce® is a registered trademark of Automattic Inc.
+
+== Installation ==
+
+1. Install and activate WooCommerce and Polylang.
+2. Add your languages in Polylang and translate the shop, cart, checkout and account pages.
+3. Activate LinguaCart.
+4. Enter translations in the "Translations" tab of a product, on the edit screen of a category, tag or brand, and on the edit screen of a global attribute.
+5. For book editions, open WooCommerce > Settings > Products > Book editions.
+
+== Frequently Asked Questions ==
+
+= Do I need Polylang Pro or Polylang for WooCommerce? =
+
+No. The free Polylang is enough. Polylang for WooCommerce keeps a product per language, which is another approach. Do not use both.
+
+= Can I use it without selling books? =
+
+Yes. The translated storefront works for all products. Leave the settings for book editions as they are.
+
+= Can I turn existing products into books with editions? =
+
+Yes, with WP-CLI: `wp linguacart editions convert`. It shows what would happen until you add `--apply`, and `wp linguacart editions restore` turns a product back as long as no edition was ordered. Make a backup of the database first.
+
+= Which addresses does Polylang have to use? =
+
+The language as a directory, for example /en/, and none for the default language. Subdomains and separate domains are not supported.
+
+= Polylang sets a language cookie. Can I switch it off? =
+
+Yes, add `define( 'PLL_COOKIE', false );` to wp-config.php.
+
+= What happens to my translations when I delete the plugin? =
+
+They stay, unless you tick "Delete data" under WooCommerce > Settings > Products > Book editions.
+
+= What are the known limits? =
+
+The search finds original texts only, addresses use the same product name in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
+
+== Screenshots ==
+
+1. One product page in the language of the visitor, with the matching edition preselected.
+2. The shop page in French. A book without a translation keeps its original name.
+3. Translations are entered on the product, next to the original.
+4. The list of missing translations, with export and import.
+5. Settings for book editions.
+6. The book on a phone.
+
+== Changelog ==
+
+= 0.1.0 =
+* First release: translated storefront, checkout and emails in the language of the customer, book editions by language and format, printed editions, import and export of translations.

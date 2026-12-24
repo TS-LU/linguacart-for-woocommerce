@@ -1,0 +1,111 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+Not released yet.
+
+Preparing the submission to the plugin directory:
+
+- Folder, main file, text domain and ZIP are named `linguacart-for-woocommerce`, like the address in the directory.
+  Settings, functions, filters and `wp linguacart` keep their names. Deactivate an earlier test version first, see README.
+- Failed and cancelled orders no longer block the conversion of books without a file. With a file they block for
+  30 days, older ones can be allowed with `--old-orders`. Customers cannot pay for a file that has moved to an edition.
+- A checkout whose book is converted at that moment stops with a message. The checkout block gets status 409.
+- What a conversion has saved is also protected from keys that only the database takes for the same one.
+- `SECURITY.md`, pictures for the directory, and a readme with questions and answers.
+
+Stage M5, for the first release:
+
+- Products > Translations lists the texts that lack a translation, and exports and imports all translations as one
+  CSV file. `wp linguacart translations export` and `import` do the same. An import never changes an original,
+  and a damaged file changes nothing.
+- The product export and import of WooCommerce carry the fields of LinguaCart, cleaned like on the edit screen.
+- Brands of WooCommerce have an address per language, translated names and descriptions, and sitemap entries.
+- A printed pre-order of YITH Pre-Order shows the date it is available from instead of the usual delivery time.
+  Filter `linguacart_preorder_date` for other plugins.
+- External products no longer show delivery time and manufacturer of this shop.
+- Deleting the plugin keeps all data, unless "Delete data" is ticked in the settings.
+- Translations are cleaned whichever way they are saved, and again when they are read.
+- A book in an unpaid order is not converted, so nobody pays for a book without its file. What a conversion has
+  saved cannot be changed from outside.
+- CI installs, updates, deactivates and deletes the ZIP it built in a fresh shop. The same commit gives the same ZIP.
+- Docs: tax on shipping with different tax rates, known limits.
+
+Stage M4, printed editions:
+
+- Delivery time, manufacturer, responsible person in the EU and safety information of what is shipped: for the
+  shop, a product or an edition, each with translations. Nothing is shown until a text is entered.
+- The delivery time is shown next to the button, in cart and checkout, and is kept with the order for the
+  confirmation and emails. Not for sold out books and backorders.
+- A tab "Product details" with these texts and the ISBN of each edition.
+- The admin warns while the conversion of a book is interrupted, and names the book.
+- Functions for other plugins: `linguacart_product_details`, filter `linguacart_delivery_time`. The filter
+  `linguacart_shop_texts` knows the type `lines`.
+- Checks: guests buy a printed and a digital edition in one order on phone, tablet and PC sizes.
+
+Stage M3, book editions:
+
+- Editions of a book are variations with the global attributes book language and format. A button in the
+  settings, or WP-CLI, creates both with a value per language.
+- The edition in the language of the page is preselected. Without one it is the default language of the shop,
+  or nothing, as set, and a notice says so in the language of the page.
+- Same price for all languages of a book per format, unless an edition has its own.
+- Downloads on the order confirmation, in emails and in the account name the edition.
+- Descriptions and image alternative texts of variations can be translated.
+- `wp linguacart editions convert` turns simple products into books with editions, `restore` turns them back.
+  An interrupted run can be started again, and the book cannot be bought until it is complete.
+- Editions work without Polylang too.
+- Functions for other plugins: `linguacart_get_edition`, `linguacart_edition_language`.
+- An email sent while another email or `linguacart_run_in_language()` is running no longer changes the
+  language of the rest of that text.
+- An email that fails with an exception no longer leaves its language to the rest of the request.
+- Checks: emails to the shop and German emails are checked for German text, and a missing one is a failure.
+
+Stage M2, checkout:
+
+- Emails to customers are in the language of the order, also when sent from the admin or by a job. Emails
+  to the shop, stock warnings included, are in the default language.
+- Default subjects and headings follow the language of each email when several are sent in one request,
+  and the email about a partial refund uses the language and translations of the order.
+- Emails sent by a background queue or another `admin-ajax.php` request have the texts of the order's
+  language, and emails to the shop those of the default language, whatever page or profile sends them.
+- WooCommerce > Shop texts: translations for consent and privacy texts, order button, payment and
+  shipping methods, customer emails, email footer, terms and privacy page. Missing ones are marked.
+- The classic cart and checkout keep the language in their background requests.
+- A Store API request made with a `Request` object and a body no longer fails over HTTP/1.1.
+- With the shop page as front page, block themes and Storefront list the products again.
+- Functions for other plugins: `linguacart_order_language`, `linguacart_run_in_language`,
+  `linguacart_text`, filter `linguacart_shop_texts`.
+
+Stage M1, addresses:
+
+- The language switcher leads to the same product, category, tag or shop page in the other language.
+- `hreflang` comes from Polylang, with its W3C codes instead of codes made from the locale.
+- Canonical addresses for the shop and product archives.
+- The WordPress sitemap lists the addresses of all languages.
+- The translated shop page gives the product list its title, and its own address redirects there.
+- Attribute archives have an address per language. The breadcrumb home link stays in the language.
+- Another plugin's data store for variations is left in place, and the admin is told.
+- Themes without WooCommerce support keep the translated shop page as the shop.
+- The shop page as front page lists the products in every language.
+- The classic product search and the return after a review stay in the language.
+- Switching Polylang off removes the language addresses at once.
+- Checks on phone, tablet and PC sizes and with a page cache plugin.
+
+Stage M1, content:
+
+- Translated product names, short descriptions, descriptions, image alternative texts and attribute names.
+- Translated names and descriptions of product categories, product tags and values of global attributes.
+- Missing translations show the text of the default language.
+- Fields for translations on the product ("Translations" tab), on terms and on global attributes.
+- Stored variation titles, attribute summaries and term names keep the default language.
+
+Stage M0, a spike:
+
+- Product, product category, tag and shop addresses per language, with `hreflang`.
+- Cart, checkout, account and terms pages are recognised in every language.
+- Store API requests carry the page language, and answers use its locale.
+- Only published page translations are used.
+- Orders remember the language they were placed in.
+- Throwaway test shop with checks for the five M0 proofs.
+- CI workflow: lint, Plugin Check, checks, ZIP with checksum. Actions pinned to commits, npm lockfile.

@@ -1,0 +1,44 @@
+// Shared by the checks that run against the shop started by serve.sh.
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chromium } from 'playwright';
+
+export const base = `http://127.0.0.1:${ process.env.PORT || 8377 }`;
+export const prefixes = { de: '', en: '/en', fr: '/fr', it: '/it' };
+
+// The shop runs in the container of serve.sh, or right here where there is no Docker.
+const inContainer = ! spawnSync( 'docker', [ '--version' ] ).error;
+export const shell = ( command ) => {
+	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', 'linguacart-m0', ...command ] : command;
+	return execFileSync( program, args, { stdio: [ 'ignore', 'pipe', 'ignore' ], maxBuffer: 64 * 1024 * 1024 } ).toString();
+};
+export const wp = ( ...args ) => shell( [ 'wp', '--allow-root', '--path=/var/www/html', ...args ] );
+export const php = ( code ) => wp( 'eval', code );
+export const seed = () => JSON.parse( shell( [ 'cat', '/tmp/seed.json' ] ) );
+
+export const launch = () => chromium.launch( process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {} );
+
+const results = [];
+export const check = ( name, ok, detail = '' ) => {
+	results.push( ok );
+	console.log( `${ ok ? 'PASS' : 'FAIL' } ${ name }${ ok || ! detail ? '' : ' -> ' + detail }` );
+};
+export const done = () => {
+	const failed = results.filter( ( ok ) => ! ok ).length;
+	console.log( `${ results.length - failed } passed, ${ failed } failed` );
+	process.exit( failed ? 1 : 0 );
+};
+
+// The server drops idle connections while WP-CLI blocks this process, so a failed send is repeated once.
+export const send = ( path, options = {} ) => {
+	const request = () => fetch( base + path, { redirect: 'manual', ...options } );
+	return request().catch( request );
+};
+export const get = async ( path, options = {} ) => {
+	const response = await send( path, options );
+	return { status: response.status, location: response.headers.get( 'location' ), html: await response.text() };
+};
+export const matches = ( html, pattern ) => [ ...html.matchAll( pattern ) ].map( ( m ) => m[ 1 ] );
+export const canonical = ( html ) => matches( html, /<link rel="canonical" href="([^"]+)"/g );
+export const hreflang = ( html ) => Object.fromEntries( [ ...html.matchAll( /<link rel="alternate" href="([^"]+)" hreflang="([^"]+)"/g ) ].map( ( m ) => [ m[ 2 ], m[ 1 ] ] ) );
+export const h1 = ( html ) => ( html.match( /<h1[^>]*>([\s\S]*?)<\/h1>/ ) || [ '', '' ] )[ 1 ].replace( /<[^>]+>/g, '' ).trim();
+export const title = ( html ) => ( html.match( /<title>([^<]*)/ ) || [ '', '' ] )[ 1 ];
