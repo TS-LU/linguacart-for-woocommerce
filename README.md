@@ -15,8 +15,6 @@
 LinguaCart works with [Polylang](https://wordpress.org/plugins/polylang/). It is for shops that sell in several languages without keeping a copy of each product per language. Stock,
 price and orders stay with one product. Only its texts are translated.
 
-> The source code is public on GitHub. The first release is in preparation.
-
 ![A product page in English with the English e-book preselected](.wordpress-org/screenshot-1.png)
 
 ## What it does
