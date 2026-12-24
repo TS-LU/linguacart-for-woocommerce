@@ -37,6 +37,34 @@ defaults stays as it is, also in `wc/v3`.
 The notice comes in German, English, French and Italian. Write your own under WooCommerce > Shop texts. For
 another text in the default language use the filter `linguacart_edition_notice`.
 
+## All editions in one list
+
+Tick **List of editions** under WooCommerce > Settings > Products > Book editions to let customers take several
+editions of a book at once, three German, two French and one English for example. It is off as installed.
+
+In place of the two selectors the product page then lists every edition with its price, its availability text and a
+quantity, and one button adds them all. The preselected edition comes first with a quantity of one, the others in the
+language of the page follow, then the rest, each sorted by language and format. Description and availability are the
+ones `woocommerce_available_variation` gives WooCommerce's own form, so what other plugins add there shows too. It is a plain form: it needs no script, so it also works under a strict
+Content-Security-Policy.
+
+- An edition that cannot be bought yet, a printed one before it appears for example, stays in the list without a
+  quantity. It needs a price. Set it to out of stock, or use `woocommerce_variation_is_purchasable` and
+  `woocommerce_get_availability`. Where WooCommerce hides sold out products, it is not listed.
+- Nothing is added unless everything asked for can be: the customer reads which edition is the problem, and the cart
+  stays as it was.
+- "Limit purchases to 1 item per order" means one of each edition, as with WooCommerce's own form. Minimum and maximum
+  quantities and steps (`woocommerce_quantity_input_args`, a step as the cart of WooCommerce reads it: quantities are
+  multiples of it) and stock count together with what is already in the cart.
+- A book with a single edition, or with a variation that leaves an attribute open, keeps the usual view.
+- The list does not change the product image with the edition, and it shows no express payment buttons, which belong
+  to WooCommerce's own form.
+- With the block "Add to cart with options" the list replaces the whole block.
+
+For themes: filter `linguacart_edition_list` ( `$show`, `$product` ) decides per book, filter
+`linguacart_edition_list_html` ( `$html`, `$product`, `$editions` ) replaces the markup. The fields are
+`linguacart_quantity[edition ID]` and `linguacart_add_editions` with the ID of the book.
+
 ## Prices
 
 All languages of a book cost the same per format, unless an edition has its own price. Leave the price of an
@@ -118,7 +146,7 @@ linguacart_edition_language( $variation );                                 // fo
 
 ## Storage
 
-- options `linguacart_edition_attribute`, `linguacart_edition_fallback`
+- options `linguacart_edition_attribute`, `linguacart_edition_fallback`, `linguacart_edition_list`
 - term meta `_linguacart_edition_language`
 - variation meta `_linguacart_same_price`, `_linguacart_long_{language}` (description)
 - product meta `_linguacart_before_editions` (for `restore`). Only a conversion can write, change or remove it, not the product API or an import
@@ -129,7 +157,8 @@ linguacart_edition_language( $variation );                                 // fo
 without Polylang. It runs `conversion-aborts.php`, which stops both ways before every single write to the
 database, checks that the book is not sold at a wrong price, and starts again in either direction. `tests/m0/editions-buy.mjs`: a guest buys two languages of a book in one order, on phone, tablet
 and PC sizes with a block theme, Storefront and a theme without WooCommerce support, with the block checkout and
-the classic one, and gets the right file for each edition by email and on the confirmation. The selector of the
+the classic one, and gets the right file for each edition by email and on the confirmation. `tests/m0/editions-list.mjs`: the list, with several quantities, limits and stock, in four languages, without
+JavaScript, in a block theme, Storefront and the block "Add to cart with options". The selector of the
 block "Add to cart with options" is checked for preselection and notice, not for a purchase.
 
 ## Not yet

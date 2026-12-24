@@ -38,4 +38,5 @@ None of these loses data. They are candidates for 1.x, in no order.
 - Polylang with subdomains, separate domains or a prefix for the default language, which is not supported
 - networks whose sites have subdomains or domains of their own, page cache plugins other than WP Super Cache, object caches other than
   Redis, shops without HPOS
+- Safari and Firefox. The checks run in Chromium, in phone, tablet and PC sizes
 - real payments and real email delivery

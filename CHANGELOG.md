@@ -1,8 +1,11 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-24)
 
-Not released yet.
+First release.
+
+All editions of a book in one list, each with its own quantity and one button for all of them. Switched on under
+WooCommerce > Settings > Products > Book editions, off as installed. See [docs/editions.md](docs/editions.md).
 
 Texts that WooCommerce keeps no longer show in the language of whoever came first:
 

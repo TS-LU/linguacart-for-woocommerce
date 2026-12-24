@@ -115,7 +115,7 @@ final class Editions {
 	}
 
 	/** Says that there is no edition in the language of the page, and which one is selected instead. */
-	private function notice( $product ): string {
+	public function notice( $product ): string {
 		$choice = $this->choice( $product, $product instanceof \WC_Product ? $product->get_default_attributes( 'edit' ) : array() );
 		if ( ! $choice || ! $choice['missing'] ) {
 			return '';

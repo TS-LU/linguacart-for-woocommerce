@@ -33,6 +33,7 @@ price and orders stay with one product. Only its texts are translated.
 
 - editions by language and format are variations of one product, each with its own price, SKU, ISBN, stock and file
 - the edition in the language of the page is preselected, and customers can buy several in one order
+- if you switch it on, a book lists all its editions with a quantity each and one button for all of them
 - delivery time, manufacturer, responsible person and safety information for printed books
 
 It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
@@ -54,8 +55,9 @@ Do not use it together with Polylang for WooCommerce, which keeps a product per 
 
 ## Quick start
 
-1. Build the ZIP with `scripts/build-zip.sh` (needs `git` and `zip`) and install
-   `build/linguacart-for-woocommerce.zip` under Plugins > Add New > Upload Plugin.
+1. Download `linguacart-for-woocommerce.zip` from the
+   [latest release](https://github.com/TS-LU/linguacart-for-woocommerce/releases/latest) and install it under
+   Plugins > Add New > Upload Plugin. It is not in the WordPress plugin directory yet, so there are no automatic updates.
 2. Add your languages in Polylang and translate the shop, cart, checkout and account pages.
 3. Turn off Polylang's browser language detection (Languages > Settings > URL modifications). With it on, `/`
    redirects by browser language, which a page cache does not expect.

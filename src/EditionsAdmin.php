@@ -63,6 +63,13 @@ final class EditionsAdmin {
 				'default' => 'default',
 			),
 			array(
+				'id'      => EditionList::OPTION,
+				'type'    => 'checkbox',
+				'title'   => __( 'List of editions', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'Show all editions of a book in one list, each with its own quantity, and add them to the cart with one button. Books with a single edition keep the usual view.', 'linguacart-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
 				'id'   => self::SECTION,
 				'type' => 'sectionend',
 			),
