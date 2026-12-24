@@ -75,6 +75,8 @@ tax class stays on the product, editions inherit it.
 `restore` deletes all editions and gives the product back what it had, as it was before the conversion.
 
 - Back up the database first.
+- Convert while the shop sells nothing, in maintenance mode for example. An order that comes in at the same moment is
+  stopped or stops the conversion, but the customer then has to start again.
 - A converted book disappears from carts it is in, without a message: they hold the product, not an edition.
   Customers have to add it again, no wrong order results. Choose a quiet time. The command says so too.
 - A book with a file whose type WooCommerce does not allow is refused before anything changes. EPUB is one, unless

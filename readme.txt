@@ -17,7 +17,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 **Translated storefront**
 
 * An address per language for products, categories, tags, brands and the shop, with a matching language switcher, hreflang, canonical addresses and sitemap entries.
-* Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language.
+* Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language. Search engines are kept away from pages that are not translated.
 * Cart, checkout and account stay in the language of the page. Customer emails are in the language of the order.
 * All translations can be exported to one CSV file and imported again. A list shows which texts lack one.
 

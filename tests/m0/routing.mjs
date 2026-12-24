@@ -5,6 +5,10 @@ const shopTitles = { de: 'Shop', en: 'Store', fr: 'Boutique', it: 'Negozio' };
 // WooCommerce translates "brand" in the address, here by the default language for all.
 const brandPath = php( `echo wp_parse_url(get_term_link('testmarke', 'product_brand'), PHP_URL_PATH);` ).trim();
 const pages = [ '/shop/', '/produkt/testbuch/', '/kategorie/testromane/', '/schlagwort/testreihe/', brandPath ];
+// The seed translates texts into English only: French has a title or a name at most, Italian nothing.
+const translated = { de: '', en: '/en' };
+const announced = ( path ) => ( path === '/shop/' ? alternates( path ) : Object.fromEntries( Object.entries( translated ).map( ( [ lang, prefix ] ) => [ lang, base + prefix + path ] ) ) );
+const robots = ( html ) => matches( html, /<meta name=['"]robots['"] content=['"]([^'"]*)['"]/g ).join( ' | ' );
 const alternates = ( path ) => Object.fromEntries( Object.entries( prefixes ).map( ( [ lang, prefix ] ) => [ lang, base + prefix + path ] ) );
 const sorted = ( object ) => JSON.stringify( Object.entries( object ).sort() );
 // Files and endpoints that have no language of their own.
@@ -16,7 +20,11 @@ for ( const [ lang, prefix ] of Object.entries( prefixes ) ) {
 		const { status, html } = await get( where );
 		check( `${ where } answers`, status === 200, String( status ) );
 		check( `${ where } has one canonical address, its own`, JSON.stringify( canonical( html ) ) === JSON.stringify( [ base + where ] ), JSON.stringify( canonical( html ) ) );
-		check( `${ where } announces each language once, with its own address`, sorted( hreflang( html ) ) === sorted( alternates( path ) ) && matches( html, /hreflang="([^"]+)"/g ).length === 4, JSON.stringify( matches( html, /<link[^>]*hreflang=[^>]*>/g ) || hreflang( html ) ) + sorted( hreflang( html ) ) );
+		const hidden = path !== '/shop/' && ! ( lang in translated );
+		const expected = hidden ? {} : announced( path );
+		check( `${ where } ${ hidden ? 'announces no language' : 'announces each translated language once, with its own address' }`, sorted( hreflang( html ) ) === sorted( expected ) && matches( html, /hreflang="([^"]+)"/g ).length === Object.keys( expected ).length, sorted( hreflang( html ) ) );
+		const tag = ( await send( where ) ).headers.get( 'x-robots-tag' ) || '';
+		check( `${ where } ${ hidden ? 'is kept out of' : 'is open to' } search engines`, /noindex/.test( robots( html ) ) === hidden && /noindex/.test( tag ) === hidden, `${ robots( html ) } / ${ tag }` );
 
 		// The switcher of Polylang, printed by probe.php.
 		const switcher = ( html.match( /<ul id="probe-switcher">([\s\S]*?)<\/ul>/ ) || [ '', '' ] )[ 1 ];
@@ -53,17 +61,128 @@ try {
 	php( `delete_option('woocommerce_catalog_columns'); delete_option('woocommerce_catalog_rows');` );
 }
 
-// Sitemap: every product, category and tag address of every language.
-const index = ( await get( '/wp-sitemap.xml' ) ).html;
-let listed = [];
-for ( const url of matches( index, /<loc>([^<]+)<\/loc>/g ) ) {
-	listed = listed.concat( matches( ( await get( url.slice( base.length ) ) ).html, /<loc>([^<]+)<\/loc>/g ) );
-}
-for ( const prefix of Object.values( prefixes ) ) {
+// Sitemap: every product, category and tag address of every language it is translated into.
+const sitemap = async ( start = '/wp-sitemap.xml' ) => {
+	const urls = [];
+	for ( const url of matches( ( await get( start ) ).html, /<loc>([^<]+)<\/loc>/g ) ) {
+		const part = await get( url.slice( base.length ) );
+		check( `sitemap ${ url.slice( base.length ) } answers and is not empty`, part.status === 200 && part.html.includes( '<loc>' ), String( part.status ) );
+		urls.push( ...matches( part.html, /<loc>([^<]+)<\/loc>/g ) );
+	}
+	return urls;
+};
+const listed = await sitemap();
+for ( const [ lang, prefix ] of Object.entries( prefixes ) ) {
 	for ( const path of pages ) {
 		const count = listed.filter( ( url ) => url === base + prefix + path ).length;
-		check( `sitemap lists ${ prefix + path } once`, count === 1, String( count ) );
+		const wanted = path === '/shop/' || lang in translated ? 1 : 0;
+		check( `sitemap lists ${ prefix + path } ${ wanted ? 'once' : 'not' }`, count === wanted, String( count ) );
 	}
+}
+
+// Which text decides. One product after another gets texts and translations, in French.
+const sample = Number( php( `$p = new WC_Product_Simple(); $p->set_props( array( 'name' => 'Musterheft', 'slug' => 'musterheft', 'regular_price' => '5' ) ); $p->save(); echo $p->get_id();` ) );
+// A translated category with one below it, each with a product: empty ones are not listed.
+const branch = Number( php( `$top = wp_insert_term( 'Musterzweig', 'product_cat', array( 'slug' => 'musterzweig' ) )['term_id'];
+	$sub = wp_insert_term( 'Musterast', 'product_cat', array( 'slug' => 'musterast', 'parent' => $top ) )['term_id'];
+	foreach ( array( $top, $sub ) as $id ) { update_term_meta( $id, '_linguacart_name_fr', 'Branche' ); }
+	wp_set_object_terms( ${ sample }, array( $top, $sub ), 'product_cat' ); echo $top;` ) );
+try {
+	const cases = [
+		[ 'no text at all and no translation', '', '', {}, false ],
+		[ 'only a title, translated', '', '', { title: 'Cahier' }, true ],
+		[ 'a short description, only the title translated', 'Kurz.', '', { title: 'Cahier' }, false ],
+		[ 'a short description, translated, the title the same', 'Kurz.', '', { short: 'Court.' }, true ],
+		[ 'a long description, only title and short description translated', 'Kurz.', 'Lang.', { title: 'Cahier', short: 'Court.' }, false ],
+		[ 'a long description, translated', 'Kurz.', 'Lang.', { long: 'Long.' }, true ],
+		[ 'a long description only in French', 'Kurz.', '', { long: 'Long.' }, true ],
+	];
+	for ( const [ name, short, long, texts, wanted ] of cases ) {
+		php( `wp_update_post( array( 'ID' => ${ sample }, 'post_excerpt' => '${ short }', 'post_content' => '${ long }' ) );
+			foreach ( array( 'title', 'short', 'long' ) as $f ) { delete_post_meta( ${ sample }, "_linguacart_{$f}_fr" ); }
+			foreach ( json_decode( '${ JSON.stringify( texts ) }', true ) as $f => $v ) { update_post_meta( ${ sample }, "_linguacart_{$f}_fr", $v ); }` );
+		const french = ( await get( '/fr/produkt/musterheft/' ) ).html;
+		const german = ( await get( '/produkt/musterheft/' ) ).html;
+		const list = matches( ( await get( '/wp-sitemap-linguacart-fr-product-1.xml' ) ).html, /<loc>([^<]+)<\/loc>/g );
+		const result = [ ! /noindex/.test( robots( french ) ), 'fr' in hreflang( french ), 'fr' in hreflang( german ), list.includes( `${ base }/fr/produkt/musterheft/` ) ];
+		check( `${ name }: ${ wanted ? 'listed' : 'not listed' } in French, everywhere the same`, result.every( ( value ) => value === wanted ), JSON.stringify( result ) );
+		check( `${ name }: the original stays open`, ! /noindex/.test( robots( german ) ) );
+	}
+	const withBranch = matches( ( await get( '/wp-sitemap-linguacart-fr-product_cat-1.xml' ) ).html, /<loc>([^<]+)<\/loc>/g );
+	check( 'test data: both sample categories are in the French sitemap', withBranch.filter( ( url ) => url.includes( '/muster' ) ).length === 2, withBranch.join( ' ' ) );
+	// The French sitemap has exactly this product now. What the shop leaves out itself stays out.
+	php( `wp_mkdir_p(WPMU_PLUGIN_DIR); file_put_contents(WPMU_PLUGIN_DIR . '/leave-out.php', '<?php add_filter("wp_sitemaps_posts_query_args", function($a) { $a["post__not_in"] = array(${ sample }); return $a; }); add_filter("wp_sitemaps_taxonomies_query_args", function($a) { $a["exclude_tree"] = array(${ branch }); return $a; });');` );
+	const less = await sitemap();
+	check( 'a category the shop leaves out with those below it is in none, others stay', ! less.some( ( url ) => url.includes( '/muster' ) ) && less.includes( `${ base }/en/kategorie/testromane/` ), less.filter( ( url ) => url.includes( '/muster' ) ).join( ' ' ) );
+	check( 'a product the shop leaves out of its sitemap is in none', ! less.some( ( url ) => url.includes( 'musterheft' ) ) && less.includes( `${ base }/en/produkt/testbuch/` ), less.filter( ( url ) => url.includes( 'musterheft' ) ).join( ' ' ) );
+} finally {
+	php( `@unlink(WPMU_PLUGIN_DIR . '/leave-out.php'); wp_delete_post( ${ sample }, true ); foreach ( get_term_children( ${ branch }, 'product_cat' ) as $id ) { wp_delete_term( $id, 'product_cat' ); } wp_delete_term( ${ branch }, 'product_cat' );` );
+}
+
+// A large catalogue: long texts in all languages must not end up in memory. Written directly, that takes seconds.
+const many = 4000;
+try {
+	php( `global $wpdb; $text = str_repeat( 'Lorem ipsum dolor ', 285 ); $wpdb->query( 'SET autocommit = 0' );
+		for ( $i = 1; $i <= ${ many }; $i++ ) {
+			$wpdb->insert( $wpdb->posts, array( 'post_type' => 'product', 'post_status' => 'publish', 'post_title' => "Grossbuch $i", 'post_name' => "grossbuch-$i", 'post_content' => $text, 'post_excerpt' => 'Kurz.', 'to_ping' => '', 'pinged' => '', 'post_content_filtered' => '' ) );
+			$id = $wpdb->insert_id; $rows = array();
+			foreach ( array( 'en', 'fr' ) as $l ) { foreach ( array( 'title' => 'T', 'short' => 'S', 'long' => $text ) as $f => $v ) { $rows[] = $wpdb->prepare( '(%d, %s, %s)', $id, "_linguacart_{$f}_$l", $v ); } }
+			$wpdb->query( "INSERT INTO $wpdb->postmeta (post_id, meta_key, meta_value) VALUES " . implode( ',', $rows ) );
+		}
+		$wpdb->query( 'COMMIT' ); wp_cache_flush();` );
+	const index = await get( '/wp-sitemap.xml' );
+	const parts = matches( index.html, /<loc>([^<]+)<\/loc>/g ).filter( ( url ) => url.includes( 'linguacart-fr-product-' ) );
+	check( 'large catalogue: the sitemap answers', index.status === 200 && parts.length === 2, `${ index.status } ${ parts.join( ' ' ) }` );
+	const urls = [];
+	for ( const url of parts ) {
+		urls.push( ...matches( ( await get( url.slice( base.length ) ) ).html, /<loc>([^<]+)<\/loc>/g ) );
+	}
+	check( 'large catalogue: every translated product is listed once', new Set( urls.filter( ( url ) => url.includes( '/fr/produkt/grossbuch-' ) ) ).size === many && new Set( urls ).size === urls.length, String( urls.length ) );
+	check( 'large catalogue: no page for a language without translations', ! index.html.includes( 'linguacart-it-product-2' ) );
+} finally {
+	php( `global $wpdb; $wpdb->query( "DELETE m FROM $wpdb->postmeta m JOIN $wpdb->posts p ON p.ID = m.post_id WHERE p.post_name LIKE 'grossbuch-%'" ); $wpdb->query( "DELETE FROM $wpdb->posts WHERE post_name LIKE 'grossbuch-%'" ); wp_cache_flush();` );
+}
+
+// SEO plugins print the tag themselves, and have a sitemap of their own.
+const engines = [ [ 'wordpress-seo', '29.1', '/sitemap_index.xml', 'Yoast SEO' ], [ 'seo-by-rank-math', '1.0.285', '/sitemap_index.xml', 'Rank Math' ], [ 'all-in-one-seo-pack', '5.0.7', '/sitemap.xml', 'All in One SEO' ] ];
+// Rank Math prints nothing before its setup is done or skipped.
+php( `update_option( 'rank_math_registration_skip', 1 ); update_option( 'rank_math_is_configured', 1 );` );
+for ( const [ plugin, version, map, mark ] of engines ) {
+	wp( 'plugin', 'install', plugin, `--version=${ version }`, '--activate' );
+	try {
+		php( `delete_option('rewrite_rules');` );
+		await get( '/' );
+		for ( const path of [ '/produkt/testbuch/', '/kategorie/testromane/', brandPath ] ) {
+			for ( const [ lang, prefix ] of Object.entries( prefixes ) ) {
+				const { status, html } = await get( prefix + path );
+				const hidden = ! ( lang in translated );
+				check( `${ plugin }: ${ prefix + path } ${ hidden ? 'is kept out of' : 'is open to' } search engines, with its own tag`, status === 200 && html.includes( mark ) && matches( html, /<meta name=['"](robots)['"]/g ).length === 1 && /noindex/.test( robots( html ) ) === hidden && ! ( hidden && /(^|[ ,])index/.test( robots( html ) ) ), `${ status } ${ robots( html ) }` );
+				check( `${ plugin }: ${ prefix + path } announces the translated languages`, sorted( hreflang( html ) ) === sorted( hidden ? {} : announced( path ) ), sorted( hreflang( html ) ) );
+			}
+		}
+		const start = await get( map );
+		const urls = [];
+		for ( const url of matches( start.html, /<loc>(?:<!\[CDATA\[)?([^<\]]+)/g ) ) {
+			urls.push( url, ...matches( ( await get( url.replace( base, '' ) ) ).html, /<loc>(?:<!\[CDATA\[)?([^<\]]+)/g ) );
+		}
+		check( `${ plugin }: its sitemap has the original and no untranslated address`, urls.includes( `${ base }/produkt/testbuch/` ) && ! urls.some( ( url ) => /\/(fr|it)\/(produkt|kategorie|schlagwort)\//.test( url ) ), `${ start.status } ${ urls.filter( ( url ) => /produkt|kategorie/.test( url ) ).join( ' ' ) }` );
+	} finally {
+		wp( 'plugin', 'deactivate', plugin );
+		wp( 'plugin', 'delete', plugin );
+		php( `delete_option('rewrite_rules');` );
+	}
+}
+
+// The setting of the shop: everything is announced, as before.
+wp( 'option', 'update', 'linguacart_index_untranslated', 'yes' );
+try {
+	for ( const path of [ '/produkt/testbuch/', '/kategorie/testromane/' ] ) {
+		const { html } = await get( `/it${ path }` );
+		check( `with untranslated pages allowed, /it${ path } is open and announces all languages`, ! /noindex/.test( robots( html ) ) && sorted( hreflang( html ) ) === sorted( alternates( path ) ), `${ robots( html ) } ${ sorted( hreflang( html ) ) }` );
+	}
+	check( 'with untranslated pages allowed, the sitemap lists them', ( await sitemap() ).includes( `${ base }/it/produkt/testbuch/` ) );
+} finally {
+	wp( 'option', 'delete', 'linguacart_index_untranslated' );
 }
 check( 'sitemap lists no translated shop page', ! listed.some( ( url ) => /\/shop-(en|fr|it)\//.test( url ) ), listed.filter( ( url ) => url.includes( 'shop-' ) ).join( ' ' ) );
 

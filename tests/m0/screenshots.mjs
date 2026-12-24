@@ -37,7 +37,7 @@ await cover( 'orchard', 'The Quiet Orchard', '#dfe8d5', '#2c4a2e', '<circle cx="
 await cover( 'night', 'Night Train North', '#1c2541', '#f4e9d8', '<circle cx="470" cy="370" r="60" fill="#ffc857"/><rect x="0" y="560" width="520" height="130" rx="24" fill="#5bc0be"/><g fill="#ffe9a8"><rect x="40" y="590" width="80" height="46"/><rect x="150" y="590" width="80" height="46"/><rect x="260" y="590" width="80" height="46"/><rect x="370" y="590" width="80" height="46"/></g><rect y="706" width="600" height="8" fill="#f4e9d8"/>' );
 await cover( 'paper', 'The Paper City', '#f2c6b4', '#4a2545', '<path d="M60 760V520l80-60 80 60v240z" fill="#fff"/><path d="M220 760V430l90-70 90 70v330z" fill="#ffe9dd"/><path d="M400 760V560l70-50 70 50v200z" fill="#fff"/><path d="M310 360v400M140 460v300M470 510v250" stroke="#4a2545" stroke-opacity=".25" stroke-width="3"/>' );
 shell( [ 'rm', '-rf', '/tmp/demo' ] );
-execFileSync( 'docker', [ 'cp', '-q', covers, 'linguacart-m0:/tmp/demo' ] );
+execFileSync( 'docker', [ 'cp', '-q', covers, `${ process.env.SHOP || 'linguacart-m0' }:/tmp/demo` ] );
 shell( [ 'chmod', '-R', 'a+rX', '/tmp/demo' ] );
 wp( 'linguacart', 'editions', 'setup' );
 wp( 'theme', 'activate', 'storefront' );

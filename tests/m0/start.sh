@@ -35,6 +35,11 @@ wpc language plugin install woocommerce de_DE fr_FR it_IT
 wpc wc hpos enable --user=admin
 wpc eval-file /plugin/tests/m0/seed-shop.php --user=admin
 wpc rewrite flush
+if [ -n "${OBJECT_CACHE:-}" ]; then
+	redis-server --daemonize yes --save '' >/dev/null
+	wpc plugin install redis-cache --version=3.1.2 --activate
+	wpc redis enable
+fi
 a2enmod rewrite >/dev/null
 printf '# BEGIN WordPress\nRewriteEngine On\nRewriteRule .* - [E=HTTP_AUTHORIZATION:%%{HTTP:Authorization}]\nRewriteBase /\nRewriteRule ^index\\.php$ - [L]\nRewriteCond %%{REQUEST_FILENAME} !-f\nRewriteCond %%{REQUEST_FILENAME} !-d\nRewriteRule . /index.php [L]\n# END WordPress\n' > .htaccess
 chown -R www-data:www-data /var/www/html /tmp/debug.log 2>/dev/null || true

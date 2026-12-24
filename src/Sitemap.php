@@ -6,12 +6,13 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Adds the product, category and tag addresses of the other languages to the WordPress sitemap.
- * The entries are those of WordPress itself, with the language in the address.
+ * The entries are those of WordPress itself, with the language in the address, without what is not
+ * translated.
  */
 final class Sitemap extends \WP_Sitemaps_Provider {
 	private const TYPES = array( 'product', 'product_cat', 'product_tag', 'product_brand' );
 
-	public function __construct( private LanguageProvider $provider, private Routing $routing ) {
+	public function __construct( private LanguageProvider $provider, private Routing $routing, private SearchEngines $engines ) {
 		$this->name        = 'linguacart';
 		$this->object_type = 'linguacart';
 	}
@@ -34,8 +35,8 @@ final class Sitemap extends \WP_Sitemaps_Provider {
 		list( $language, $type, $core ) = $this->source( $object_subtype );
 		$entries                        = array();
 		$this->routing->default_address(
-			static function () use ( &$entries, $core, $page_num, $type ): void {
-				$entries = $core->get_url_list( $page_num, $type );
+			function () use ( &$entries, $core, $page_num, $type, $language ): void {
+				$entries = $this->translated_only( $type, $language, static fn() => $core->get_url_list( $page_num, $type ) );
 			}
 		);
 		foreach ( $entries as &$entry ) {
@@ -45,8 +46,36 @@ final class Sitemap extends \WP_Sitemaps_Provider {
 	}
 
 	public function get_max_num_pages( $object_subtype = '' ) {
-		list( , $type, $core ) = $this->source( $object_subtype );
-		return $core->get_max_num_pages( $type );
+		list( $language, $type, $core ) = $this->source( $object_subtype );
+		return $this->translated_only( $type, $language, static fn() => $core->get_max_num_pages( $type ) );
+	}
+
+	/** Runs the callback while WordPress lists only what is translated, so that pages are counted right too. */
+	private function translated_only( string $type, string $language, callable $callback ) {
+		if ( ! $this->engines->limits() ) {
+			return $callback();
+		}
+		// The condition is added to the query of WordPress, so whatever the shop has chosen or left out itself stays so.
+		$args = static fn( $args ) => array_merge( (array) $args, array( 'linguacart_translated' => $language, 'suppress_filters' => false ) );
+		$post = fn( $where, $query ) => $query->get( 'linguacart_translated' ) === $language ? "$where AND {$this->engines->condition( $type, $language )}" : $where;
+		$term = function ( $clauses, $taxonomies, $args ) use ( $type, $language ) {
+			if ( ( $args['linguacart_translated'] ?? '' ) === $language ) {
+				$clauses['where'] .= " AND {$this->engines->condition( $type, $language )}";
+			}
+			return $clauses;
+		};
+		add_filter( 'wp_sitemaps_posts_query_args', $args, PHP_INT_MAX );
+		add_filter( 'wp_sitemaps_taxonomies_query_args', $args, PHP_INT_MAX );
+		add_filter( 'posts_where', $post, 20, 2 );
+		add_filter( 'terms_clauses', $term, 20, 3 );
+		try {
+			return $callback();
+		} finally {
+			remove_filter( 'wp_sitemaps_posts_query_args', $args, PHP_INT_MAX );
+			remove_filter( 'wp_sitemaps_taxonomies_query_args', $args, PHP_INT_MAX );
+			remove_filter( 'posts_where', $post, 20 );
+			remove_filter( 'terms_clauses', $term, 20 );
+		}
 	}
 
 	/**

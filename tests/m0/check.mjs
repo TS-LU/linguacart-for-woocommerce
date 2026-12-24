@@ -14,7 +14,7 @@ const htmlLang = ( html ) => ( html.match( /<html[^>]*\blang="([^"]+)"/ ) || [ '
 const inContainer = ! spawnSync( 'docker', [ '--version' ] ).error;
 const wp = ( code ) => {
 	const command = [ 'wp', '--allow-root', '--path=/var/www/html', 'eval', code ];
-	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', 'linguacart-m0', ...command ] : command;
+	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', process.env.SHOP || 'linguacart-m0', ...command ] : command;
 	return execFileSync( program, args, { stdio: [ 'ignore', 'pipe', 'ignore' ] } ).toString();
 };
 
@@ -36,14 +36,16 @@ for ( const [ lang, prefix ] of Object.entries( prefixes ) ) {
 	}
 }
 
-// Proof 3: the pages also list the product, link to it in the same language and announce all languages.
+// Proof 3: the pages also list the product, link to it in the same language and announce the languages they are translated into.
 for ( const [ lang, prefix ] of Object.entries( prefixes ) ) {
 	for ( const path of [ '/shop/', '/kategorie/testromane/', '/schlagwort/testreihe/', '/produkt/testbuch/' ] ) {
 		const response = await fetch( base + prefix + path, { redirect: 'manual' } );
 		const html = await response.text();
 		check( 3, `${ prefix + path } shows the book and links to it in ${ lang }`, response.status === 200 && html.includes( `href="${ base }${ prefix }/produkt/testbuch/"` ) || ( path === '/produkt/testbuch/' && html.includes( `action="${ base }${ prefix }/produkt/testbuch/"` ) ), String( response.status ) );
-		const missing = Object.entries( prefixes ).filter( ( [ other, otherPrefix ] ) => ! html.includes( `href="${ base }${ otherPrefix }${ path }" hreflang="${ other }"` ) );
-		check( 3, `${ prefix + path } announces all languages`, missing.length === 0, missing.map( ( [ other ] ) => other ).join() );
+		// Texts of the seed are translated into English only. routing.mjs checks the rule itself.
+		const announced = path === '/shop/' ? Object.keys( prefixes ) : [ 'de', 'en' ].includes( lang ) ? [ 'de', 'en' ] : [];
+		const wrong = Object.entries( prefixes ).filter( ( [ other, otherPrefix ] ) => html.includes( `href="${ base }${ otherPrefix }${ path }" hreflang="${ other }"` ) !== announced.includes( other ) );
+		check( 3, `${ prefix + path } announces the languages it is translated into`, wrong.length === 0, wrong.map( ( [ other ] ) => other ).join() );
 	}
 	const suffix = lang === 'de' ? '' : `-${ lang }`;
 	const account = await ( await fetch( `${ base }${ prefix }/${ lang === 'de' ? 'my-account' : 'myaccount' + suffix }/` ) ).text();

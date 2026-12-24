@@ -1,6 +1,6 @@
 // M2: a guest buys in four languages on phone, tablet and PC, with the shop's own texts, and gets
 // emails in the language of the order, also when they are sent later.
-import { base, prefixes, wp, php, seed, shell, check, done, launch } from './lib.mjs';
+import { base, prefixes, wp, php, seed, shell, check, done, launch, signIn } from './lib.mjs';
 
 const { variations, simple } = seed();
 const languages = Object.keys( prefixes );
@@ -59,10 +59,7 @@ const browser = await launch();
 // The admin page names what is missing and saves translations without touching the settings.
 const admin = await browser.newContext( { viewport: devices.pc.viewport } );
 const office = await admin.newPage();
-await office.goto( `${ base }/wp-login.php` );
-await office.fill( '#user_login', 'admin' );
-await office.fill( '#user_pass', 'admin-local-only' );
-await Promise.all( [ office.waitForURL( /wp-admin/ ), office.click( '#wp-submit' ) ] );
+await signIn( office );
 const textsUrl = `${ base }/wp-admin/admin.php?page=linguacart-texts`;
 await office.goto( textsUrl );
 const before = settings();

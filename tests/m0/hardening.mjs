@@ -137,10 +137,13 @@ const unpaid = run( `$terms = array( LinguaCart\\Editions::taxonomy() => get_ter
 	LinguaCart\\Conversion::restore( $id ); $begun = wc_get_order( $begun->get_id() ); $out['first'] = $begun->needs_payment();
 	$GLOBALS['wpdb']->insert( $GLOBALS['wpdb']->postmeta, array( 'post_id' => $id, 'meta_key' => '_linguacart_before_editions', 'meta_value' => serialize( array( 'complete' => false, 'properties' => array( 'downloadable' => true ) ) ) ) ); wp_cache_flush();
 	$out['second'] = $begun->needs_payment();
-	// The checkout block, with a conversion that begins just before the payment.
 	$drop = fn() => $GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->postmeta, array( 'post_id' => $id, 'meta_key' => '_linguacart_before_editions' ) );
+	// A conversion of another process begins while a checkout runs. This process keeps what it has read before, so nothing is emptied here.
 	$drop(); wp_cache_flush(); WC()->cart->empty_cart(); WC()->cart->add_to_cart( $id );
-	$start = function () use ( $id ) { $GLOBALS['wpdb']->insert( $GLOBALS['wpdb']->postmeta, array( 'post_id' => $id, 'meta_key' => '_linguacart_before_editions', 'meta_value' => serialize( array( 'complete' => false, 'properties' => array( 'downloadable' => true ) ) ) ) ); wp_cache_flush(); };
+	$start = function () use ( $id ) { $GLOBALS['wpdb']->insert( $GLOBALS['wpdb']->postmeta, array( 'post_id' => $id, 'meta_key' => '_linguacart_before_editions', 'meta_value' => serialize( array( 'complete' => false, 'properties' => array( 'downloadable' => true ) ) ) ) ); };
+	$during = $make( 'pending' ); $out['stale'][] = $during->needs_payment(); get_post_meta( $id, '_linguacart_before_editions', true ); $start(); $out['stale'][] = '' === get_post_meta( $id, '_linguacart_before_editions', true );
+	try { do_action( 'woocommerce_checkout_order_processed', $during->get_id(), array(), $during ); $out['stale'][] = false; } catch ( Exception $e ) { $out['stale'][] = true; }
+	$during->delete( true ); $drop(); wp_cache_flush();
 	add_action( 'woocommerce_store_api_checkout_order_processed', $start, 0 );
 	$address = $old->get_address( 'billing' ); $request = new WP_REST_Request( 'POST', '/wc/store/v1/checkout' ); $request->set_header( 'Nonce', wp_create_nonce( 'wc_store_api' ) );
 	$request->set_body_params( array( 'billing_address' => $address, 'shipping_address' => array_diff_key( $address, array( 'email' => 1 ) ), 'payment_method' => 'bacs' ) ); $answer = rest_do_request( $request ); remove_action( 'woocommerce_store_api_checkout_order_processed', $start, 0 );
@@ -152,6 +155,7 @@ check( 'an old order can be paid through the Store API before the conversion', u
 check( 'afterwards it is refused and stays unpaid', unpaid.after[ 0 ] === 400 && unpaid.after[ 1 ] === 'failed', JSON.stringify( unpaid ) );
 check( 'a checkout whose book is converted meanwhile stops, instead of being free', unpaid.refused.join() === 'true,true' && unpaid.first === true && unpaid.second === true, JSON.stringify( unpaid ) );
 
+check( 'the classic checkout sees a conversion that began after the product was read', unpaid.stale.join() === 'true,true,true', JSON.stringify( unpaid.stale ) );
 check( 'a hook fired with fewer arguments does no harm, and the ID is enough to stop', unpaid.short.join() === 'Exception,passed,passed,true', JSON.stringify( unpaid.short ) );
 check( 'the checkout block answers with a conflict and a message, and the order stays unpaid', unpaid.block[ 0 ] === 409 && unpaid.block[ 1 ] === 'linguacart_book_changed' && unpaid.block[ 2 ].length > 20 && unpaid.block[ 3 ] === 'pending' && unpaid.block[ 4 ], JSON.stringify( unpaid.block ) );
 

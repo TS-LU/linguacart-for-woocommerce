@@ -22,6 +22,41 @@ Slugs are the same in every language. The default language has no prefix.
 - the WordPress sitemap: the addresses of the other languages are in `wp-sitemap-linguacart-*`, for the
   types WordPress itself lists
 
+hreflang and the sitemap name translated pages only, see below.
+
+## Untranslated pages and search engines
+
+A product has an address in every language, translated or not. Customers can use all of them, and the language switcher
+leads to them. For search engines an untranslated one is the same text under a second address. So it
+
+- is marked `noindex, follow`, in the page and in the header `X-Robots-Tag`
+- announces no other language, and no page announces it by `hreflang`
+- is not in the sitemap of the language
+
+The default language and translated pages stay open. The canonical address of each page stays its own.
+
+The main text decides whether something is translated:
+
+| | Decides | Where the original has none | Else |
+| --- | --- | --- | --- |
+| Product | long description | short description | title |
+| Category, tag, brand, attribute archive | description | | name |
+
+A translated title alone is not enough while the description is still in the default language. A title that is the
+same in all languages can stay empty. For a product without any text enter the title, even if it is the same.
+**Products > Translations** lists what is missing.
+
+The product list of the shop is not touched: its texts come from WooCommerce and the translated shop page.
+
+To let search engines list untranslated pages too, tick **Untranslated pages** under WooCommerce > Settings >
+Products > Book editions.
+
+**SEO plugins:** Yoast SEO, Rank Math and All in One SEO print the robots tag themselves and get the same value. Their
+own sitemaps list the addresses of the default language only, so translated addresses are found by `hreflang` and links.
+Other SEO plugins are not checked, the header works with all of them.
+
+A page cache may keep a page as it was before its translation. Empty it after translating many books at once.
+
 ## The shop page
 
 Translate the shop page in Polylang as you do cart and checkout. Only its title is used: it heads the

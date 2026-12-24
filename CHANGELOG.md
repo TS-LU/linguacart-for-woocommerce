@@ -4,15 +4,30 @@
 
 Not released yet.
 
+Texts that WooCommerce keeps no longer show in the language of whoever came first:
+
+- category names in the category and brand filter blocks. This happened in any shop out of debug mode. A list that
+  is already stored in the wrong language is corrected when it is read
+- with a persistent object cache, category names on a classic shop page and the classic product and review widgets
+- the classic mini cart after a change of language, kept in the browser
+- shipping methods with their default name after a change of language, kept in the session
+
 Preparing the submission to the plugin directory:
 
 - Folder, main file, text domain and ZIP are named `linguacart-for-woocommerce`, like the address in the directory.
   Settings, functions, filters and `wp linguacart` keep their names. Deactivate an earlier test version first, see README.
 - Failed and cancelled orders no longer block the conversion of books without a file. With a file they block for
   30 days, older ones can be allowed with `--old-orders`. Customers cannot pay for a file that has moved to an edition.
-- A checkout whose book is converted at that moment stops with a message. The checkout block gets status 409.
+- A checkout whose book is converted at that moment stops with a message, also when it read the product just before. The
+  checkout block gets status 409.
 - What a conversion has saved is also protected from keys that only the database takes for the same one.
 - `SECURITY.md`, pictures for the directory, and a readme with questions and answers.
+
+Search engines see translated pages only:
+
+- Products, categories, tags and brands that are not translated into a language are marked `noindex` there, and left
+  out of hreflang and the sitemap. The main text decides, a translated title alone is not enough. Customers can still
+  use these pages. The setting "Untranslated pages" opens them. Works with Yoast SEO, Rank Math and All in One SEO.
 
 Stage M5, for the first release:
 

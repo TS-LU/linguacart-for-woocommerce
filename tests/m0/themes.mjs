@@ -36,7 +36,9 @@ try {
 				check( `${ label }: canonical address is its own`, JSON.stringify( canonical( html ) ) === JSON.stringify( [ base + where ] ), JSON.stringify( canonical( html ) ) );
 			}
 			if ( path ) {
-				check( `${ label }: announces each language with its address`, sorted( hreflang( html ) ) === sorted( all( path ) ), sorted( hreflang( html ) ) );
+				// Texts of the seed are translated into English only.
+				const announced = Object.entries( all( path ) ).filter( ( [ other ] ) => kind === 'shop' || ( [ 'de', 'en' ].includes( lang ) && [ 'de', 'en' ].includes( other ) ) );
+				check( `${ label }: announces each translated language with its address`, sorted( hreflang( html ) ) === sorted( Object.fromEntries( announced ) ), sorted( hreflang( html ) ) );
 			}
 		}
 	}

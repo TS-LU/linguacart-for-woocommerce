@@ -13,6 +13,10 @@ None of these loses data. They are candidates for 1.x, in no order.
 - slugs are the same in all languages
 - values of attributes that belong to one product are not translated. Use global attributes
 
+- the sitemap checks for every product whether it is translated, at each request. With 5000 products and long texts in
+  three more languages the index takes about 1.5 seconds. Keeping the result would make it faster
+- with Yoast SEO, Rank Math or All in One SEO, their sitemaps list the addresses of the default language only
+
 **Checkout and orders**
 
 - names, details and addresses of pickup locations in the checkout block. The method "Local pickup" of a shipping
@@ -31,5 +35,6 @@ None of these loses data. They are candidates for 1.x, in no order.
 - the block editor for emails of WooCommerce, the texts YITH Pre-Order writes itself, and emails of WooCommerce
   features that are off by default
 - Polylang with subdomains, separate domains or a prefix for the default language, which is not supported
-- networks of several sites with subdomains, cache plugins other than WP Super Cache, shops without HPOS
+- networks of several sites with subdomains, page cache plugins other than WP Super Cache, object caches other than
+  Redis, shops without HPOS
 - real payments and real email delivery

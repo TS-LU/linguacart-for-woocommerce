@@ -29,9 +29,12 @@ docker stop linguacart-m0
 every language), `paths.mjs` (the same email whatever sends it), `editions.mjs` (book editions), `editions-buy.mjs` (several
 editions in one order, with downloads), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
 pre-orders and external products), `exchange.mjs` (import and export), `hardening.mjs` (texts, saved states and files
-that come in another way) and `cache.mjs` (page cache).
+that come in another way), `cached-texts.mjs` (object cache, mini cart, shipping names) and `cache.mjs` (page cache).
 They share one shop, so run them one after the other.
 `content.mjs`, `checkout.mjs` and `editions.mjs` change the shop, so run them once per fresh shop. `SHOTS=/some/directory` makes `devices.mjs` keep screenshots.
+
+`SHOP=name PORT=8411` before `tests/m0/serve.sh` and the checks runs a second shop next to the first.
+`OBJECT_CACHE=1` before `serve.sh` gives the shop a persistent object cache, for any of the checks.
 
 `CHROMIUM=/path/to/chrome` uses an installed browser instead of the one Playwright downloads.
 

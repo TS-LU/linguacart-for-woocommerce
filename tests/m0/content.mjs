@@ -1,4 +1,5 @@
 // Checks the translated content (stage M1) against the shop started by serve.sh.
+import { signIn } from './lib.mjs';
 import { chromium } from 'playwright';
 import { execFileSync, spawnSync } from 'node:child_process';
 
@@ -10,7 +11,7 @@ const check = ( name, ok, detail = '' ) => {
 };
 const inContainer = ! spawnSync( 'docker', [ '--version' ] ).error;
 const shell = ( command ) => {
-	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', 'linguacart-m0', ...command ] : command;
+	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', process.env.SHOP || 'linguacart-m0', ...command ] : command;
 	return execFileSync( program, args, { stdio: [ 'ignore', 'pipe', 'ignore' ] } ).toString();
 };
 const wp = ( code ) => shell( [ 'wp', '--allow-root', '--path=/var/www/html', 'eval', code ] );
@@ -133,10 +134,7 @@ const foreign = wp( `${ english } $GLOBALS['post'] = get_post(${ seed.book }); u
 check( 'an empty foreign text gets no translation', foreign === '""', foreign );
 
 // The fields in the admin: save French texts and see them in the shop.
-await page.goto( `${ base }/wp-login.php` );
-await page.fill( '#user_login', 'admin' );
-await page.fill( '#user_pass', 'admin-local-only' );
-await Promise.all( [ page.waitForURL( /wp-admin/ ), page.click( '#wp-submit' ) ] );
+await signIn( page );
 
 const save = async ( selector ) => {
 	await Promise.all( [ page.waitForEvent( 'load' ), page.click( selector ) ] );

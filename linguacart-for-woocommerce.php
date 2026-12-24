@@ -25,9 +25,11 @@ require __DIR__ . '/src/Emails.php';
 require __DIR__ . '/src/TextsPage.php';
 require __DIR__ . '/src/Plugin.php';
 require __DIR__ . '/src/Routing.php';
+require __DIR__ . '/src/SearchEngines.php';
 require __DIR__ . '/src/Checkout.php';
 require __DIR__ . '/src/Translations.php';
 require __DIR__ . '/src/Content.php';
+require __DIR__ . '/src/Caches.php';
 require __DIR__ . '/src/Admin.php';
 require __DIR__ . '/src/Editions.php';
 require __DIR__ . '/src/EditionPrices.php';
@@ -81,14 +83,16 @@ add_action(
 		require __DIR__ . '/src/VariationDataStore.php';
 		$routing = new \LinguaCart\Routing( $provider );
 		$routing->register();
+		$engines = new \LinguaCart\SearchEngines( $provider, $routing );
+		$engines->register();
 		add_action( 'pre_get_posts', array( $provider, 'keep_products' ), 100 );
 		add_action(
 			'init',
-			static function () use ( $provider, $routing ): void {
+			static function () use ( $provider, $routing, $engines ): void {
 				// The base class is part of WordPress, but loaded only here.
 				if ( function_exists( 'wp_register_sitemap_provider' ) && class_exists( 'WP_Sitemaps_Provider' ) ) {
 					require_once __DIR__ . '/src/Sitemap.php';
-					$sitemap = new \LinguaCart\Sitemap( $provider, $routing );
+					$sitemap = new \LinguaCart\Sitemap( $provider, $routing, $engines );
 					// Polylang wraps every provider and lists none of an unknown kind, so ours is put back.
 					add_filter( 'wp_sitemaps_add_provider', static fn( $added, $name ) => 'linguacart' === $name ? $sitemap : $added, PHP_INT_MAX, 2 );
 					wp_register_sitemap_provider( 'linguacart', $sitemap );
@@ -97,6 +101,7 @@ add_action(
 		);
 		( new \LinguaCart\Checkout( $provider, __FILE__ ) )->register();
 		( new \LinguaCart\Content( $provider ) )->register();
+		( new \LinguaCart\Caches( $provider ) )->register();
 		( new \LinguaCart\Admin( $provider ) )->register();
 		$texts  = new \LinguaCart\ShopTexts( $provider );
 		$emails = new \LinguaCart\Emails( $provider, $texts );

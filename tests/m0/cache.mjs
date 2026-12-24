@@ -1,5 +1,5 @@
 // A page cache plugin in front of the shop: one address has to stay one language.
-import { base, prefixes, php, wp, shell, check, done, get, launch, h1 } from './lib.mjs';
+import { base, prefixes, php, wp, shell, check, done, get, launch, h1, signIn } from './lib.mjs';
 
 const version = process.env.CACHE_VERSION || '3.1.7';
 const titles = { de: 'Testbuch', en: 'Test book', fr: 'Livre d’essai', it: 'Testbuch' };
@@ -14,10 +14,7 @@ const browser = await launch();
 try {
 	// The plugin writes its drop-in and configuration when its settings page is opened.
 	const page = await browser.newPage();
-	await page.goto( `${ base }/wp-login.php` );
-	await page.fill( '#user_login', 'admin' );
-	await page.fill( '#user_pass', 'admin-local-only' );
-	await Promise.all( [ page.waitForURL( /wp-admin/ ), page.click( '#wp-submit' ) ] );
+	await signIn( page );
 	await page.goto( `${ base }/wp-admin/options-general.php?page=wpsupercache` );
 	php( 'wp_cache_enable(); wp_super_cache_enable();' );
 	// Lets the plugin say in a response header when it serves a stored copy.

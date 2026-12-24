@@ -1,6 +1,6 @@
 // The language of an email to a customer depends on the order alone: not on who or what sends it.
 // Every way here is a real request or run, and its email is compared with the one WP-CLI sends.
-import { base, prefixes, shell, wp, php, check, done, launch, send } from './lib.mjs';
+import { base, prefixes, shell, wp, php, check, done, launch, send, signIn } from './lib.mjs';
 
 const locales = { de: 'de_DE', en: 'en_US', fr: 'fr_FR', it: 'it_IT' };
 
@@ -120,10 +120,7 @@ const browser = await launch();
 wp( 'user', 'meta', 'update', 'admin', 'locale', 'en_US' );
 const admin = await browser.newContext( { baseURL: base } );
 const office = await admin.newPage();
-await office.goto( '/wp-login.php' );
-await office.fill( '#user_login', 'admin' );
-await office.fill( '#user_pass', 'admin-local-only' );
-await Promise.all( [ office.waitForURL( /wp-admin/ ), office.click( '#wp-submit' ) ] );
+await signIn( office );
 
 const all = [ 'fr', 'it', 'en', 'de' ];
 const query = ( list ) => list.map( ( o ) => o.id ).join();
@@ -145,12 +142,21 @@ for ( const page of [ 'de', 'en' ] ) {
 await run( 'admin-ajax without a user', all, ( list ) => send( `/wp-admin/admin-ajax.php?action=linguacart_test&lc_pay=${ query( list ) }`, { method: 'POST' } ) );
 await run( 'admin-ajax of the administrator', all, ( list ) => admin.request.post( `/wp-admin/admin-ajax.php?action=linguacart_test&lc_pay=${ query( list ) }` ) );
 
+// WordPress also starts its cron itself, from any request with a job due, WP-CLI included. Such a run has
+// read the list before the jobs below are added, and while it holds the lock wp-cron.php does nothing: in a
+// shop the next visitor starts it again, here nobody does. So only the request below may start it.
+wp( 'config', 'set', 'DISABLE_WP_CRON', 'true', '--raw' );
+const running = () => php( `echo (int) ( (float) get_transient( 'doing_cron' ) + WP_CRON_LOCK_TIMEOUT > microtime( true ) );` ).trim() === '1';
 await run( 'WP-Cron', all, async ( list ) => {
+	for ( let i = 0; i < 70 && running(); i++ ) {
+		await new Promise( ( resolve ) => setTimeout( resolve, 1000 ) );
+	}
 	for ( const order of list ) {
 		php( `wp_schedule_single_event( time() - 1, 'linguacart_test_pay', array( ${ order.id } ) );` );
 	}
 	await send( `/wp-cron.php?doing_wp_cron` );
 } );
+wp( 'config', 'delete', 'DISABLE_WP_CRON' );
 
 // The request WooCommerce sends itself to work off its queue while somebody is in the admin.
 await run( 'Action Scheduler', all, async ( list ) => {

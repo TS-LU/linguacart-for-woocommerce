@@ -6,7 +6,7 @@ defined( 'ABSPATH' ) || exit;
 
 /** Settings of the editions, the language of each attribute value and the fields of a variation. */
 final class EditionsAdmin {
-	private const SECTION = 'linguacart_editions';
+	public const SECTION = 'linguacart_editions';
 	private const NONCE   = 'linguacart_edition_nonce';
 
 	public function __construct( private LanguageProvider $provider ) {}

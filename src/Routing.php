@@ -249,7 +249,7 @@ final class Routing {
 	}
 
 	/** Address of the current product or product list in the default language, or an empty string. */
-	private function queried_address(): string {
+	public function queried_address(): string {
 		if ( is_product() ) {
 			return $this->default_address( fn() => get_permalink( get_queried_object_id() ) );
 		}

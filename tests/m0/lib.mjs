@@ -8,7 +8,7 @@ export const prefixes = { de: '', en: '/en', fr: '/fr', it: '/it' };
 // The shop runs in the container of serve.sh, or right here where there is no Docker.
 const inContainer = ! spawnSync( 'docker', [ '--version' ] ).error;
 export const shell = ( command ) => {
-	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', 'linguacart-m0', ...command ] : command;
+	const [ program, ...args ] = inContainer ? [ 'docker', 'exec', process.env.SHOP || 'linguacart-m0', ...command ] : command;
 	return execFileSync( program, args, { stdio: [ 'ignore', 'pipe', 'ignore' ], maxBuffer: 64 * 1024 * 1024 } ).toString();
 };
 export const wp = ( ...args ) => shell( [ 'wp', '--allow-root', '--path=/var/www/html', ...args ] );
@@ -42,3 +42,16 @@ export const canonical = ( html ) => matches( html, /<link rel="canonical" href=
 export const hreflang = ( html ) => Object.fromEntries( [ ...html.matchAll( /<link rel="alternate" href="([^"]+)" hreflang="([^"]+)"/g ) ].map( ( m ) => [ m[ 2 ], m[ 1 ] ] ) );
 export const h1 = ( html ) => ( html.match( /<h1[^>]*>([\s\S]*?)<\/h1>/ ) || [ '', '' ] )[ 1 ].replace( /<[^>]+>/g, '' ).trim();
 export const title = ( html ) => ( html.match( /<title>([^<]*)/ ) || [ '', '' ] )[ 1 ];
+
+/**
+ * WordPress moves the focus into the name field shortly after its login page has loaded. Typed input can end up in
+ * the wrong field then, and the browser does not send the form. So both fields are set at once.
+ */
+export const signIn = async ( page ) => {
+	await page.goto( `${ base }/wp-login.php` );
+	await page.evaluate( () => {
+		document.getElementById( 'user_login' ).value = 'admin';
+		document.getElementById( 'user_pass' ).value = 'admin-local-only';
+	} );
+	await Promise.all( [ page.waitForURL( /wp-admin/ ), page.click( '#wp-submit' ) ] );
+};

@@ -43,12 +43,12 @@ const local = `${ tmpdir() }/linguacart-import.csv`;
 const inContainer = ! spawnSync( 'docker', [ '--version' ] ).error;
 const place = ( content ) => {
 	writeFileSync( local, content );
-	inContainer ? execFileSync( 'docker', [ 'cp', local, `linguacart-m0:${ file }` ], { stdio: 'ignore' } ) : writeFileSync( file, content );
+	inContainer ? execFileSync( 'docker', [ 'cp', local, `${ process.env.SHOP || 'linguacart-m0' }:${ file }` ], { stdio: 'ignore' } ) : writeFileSync( file, content );
 };
 // Answers with what is printed, also where the command fails.
 const run = ( ...args ) => {
 	const command = [ 'wp', '--allow-root', '--path=/var/www/html', 'linguacart', 'translations', ...args ];
-	const [ program, ...rest ] = inContainer ? [ 'docker', 'exec', 'linguacart-m0', ...command ] : command;
+	const [ program, ...rest ] = inContainer ? [ 'docker', 'exec', process.env.SHOP || 'linguacart-m0', ...command ] : command;
 	const { status, stdout, stderr } = spawnSync( program, rest, { encoding: 'utf8' } );
 	return { ok: status === 0, out: stdout + stderr };
 };

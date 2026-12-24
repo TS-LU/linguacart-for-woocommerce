@@ -4,10 +4,11 @@
 # Fails on any error.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+shop="${SHOP:-linguacart-m0}"
 ./scripts/build-zip.sh >/dev/null
 if command -v docker >/dev/null; then
-	in_shop() { docker exec linguacart-m0 "$@"; }
-	copy_in() { docker cp "$1" "linguacart-m0:$2"; }
+	in_shop() { docker exec "$shop" "$@"; }
+	copy_in() { docker cp "$1" "$shop:$2"; }
 else
 	# Without Docker this works on /var/www/html, so it must be the test shop of tests/m0/start.sh.
 	if [ ! -f /tmp/seed.json ]; then

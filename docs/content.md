@@ -39,6 +39,19 @@ WooCommerce and WordPress sometimes store what they have just read. Three places
   values each, two lists per product: no database query more than without the plugin, about half a millisecond per
   list once WordPress has cached the terms.
 
+## Texts WooCommerce keeps
+
+Some finished texts are kept without a language, so the first visitor would decide what the others read:
+
+| What | Where it is kept | What LinguaCart does |
+| --- | --- | --- |
+| category tree of the filter blocks | an option, in every shop out of debug mode | stores the original names, shows the ones of the language when it is read |
+| categories on a classic shop page, product and review widgets | object cache | one copy per language, renewed with the next change of a product, category or translation |
+| classic mini cart | browser | one copy per language |
+| names of shipping methods | session | read again after a change of language |
+
+Checked by `tests/m0/cached-texts.mjs` with Redis and Storefront.
+
 Code of other plugins that reads a name while a shop page is shown and saves it under the original
 field is not covered. `LinguaCart\Content::original()` runs a callback without translations.
 

@@ -132,7 +132,18 @@ final class Conversion {
 	 */
 	public static function refuse( $order, bool $store_api = false ): void {
 		$order = is_numeric( $order ) ? wc_get_order( (int) $order ) : $order;
-		if ( ! $order instanceof \WC_Order || $order->get_total() <= 0 || ! self::file_moved( $order ) ) {
+		if ( ! $order instanceof \WC_Order || $order->get_total() <= 0 ) {
+			return;
+		}
+		// The conversion may have begun after this request read the product, so the database is asked again.
+		// The order is saved by now: a conversion that begins later finds it and stops itself.
+		unset( self::$moved[ $order->get_id() ] );
+		foreach ( $order->get_items() as $item ) {
+			if ( $item instanceof \WC_Order_Item_Product ) {
+				wp_cache_delete( $item->get_product_id(), 'post_meta' );
+			}
+		}
+		if ( ! self::file_moved( $order ) ) {
 			return;
 		}
 		$message = __( 'A book in this order is being changed. Please add it to your cart again.', 'linguacart-for-woocommerce' );
