@@ -1,10 +1,21 @@
-# LinguaCart for WooCommerce
+<h1 align="center">
+  <img src=".wordpress-org/banner-1544x500.png" width="772" alt="LinguaCart for WooCommerce: one product, every language, each edition of the book">
+</h1>
 
-One product, a storefront in several languages, and book editions by language and format. Works with
-[Polylang](https://wordpress.org/plugins/polylang/).
+<p align="center">
+  <a href="https://github.com/TS-LU/linguacart-for-woocommerce/actions/workflows/ci.yml"><img src="https://github.com/TS-LU/linguacart-for-woocommerce/actions/workflows/ci.yml/badge.svg" alt="Checks"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-blue" alt="License: GPL-2.0-or-later"></a>
+  <img src="https://img.shields.io/badge/PHP-8.1%2B-777bb4?logo=php&logoColor=white" alt="PHP 8.1 or newer">
+</p>
 
-LinguaCart is for shops that sell in several languages without keeping a copy of each product per language. Stock,
+<p align="center">
+  <strong>One product, a storefront in several languages, and book editions by language and format.</strong>
+</p>
+
+LinguaCart works with [Polylang](https://wordpress.org/plugins/polylang/). It is for shops that sell in several languages without keeping a copy of each product per language. Stock,
 price and orders stay with one product. Only its texts are translated.
+
+> The source code is public on GitHub. The first release is in preparation.
 
 ![A product page in English with the English e-book preselected](.wordpress-org/screenshot-1.png)
 
@@ -43,7 +54,7 @@ It sends no data to other services, sets no cookies and does not track. Nothing 
 
 Do not use it together with Polylang for WooCommerce, which keeps a product per language.
 
-## Getting started
+## Quick start
 
 1. Build the ZIP with `scripts/build-zip.sh` (needs `git` and `zip`) and install
    `build/linguacart-for-woocommerce.zip` under Plugins > Add New > Upload Plugin.
@@ -69,9 +80,18 @@ Deleting the plugin keeps your translations, unless "Delete data" is ticked in i
 - [Development and checks](docs/development.md)
 - [Changelog](CHANGELOG.md)
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Please read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first. Use
+only invented products and data in issues and tests.
+
 ## Security
 
 Please report problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
+
+## Author
+
+LinguaCart is written and maintained by [Tom Schockmel](https://www.schockmel.eu).
 
 ## License
 

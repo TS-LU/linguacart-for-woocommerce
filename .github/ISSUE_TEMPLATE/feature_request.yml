@@ -1,0 +1,14 @@
+name: Feature request
+description: Describe a need of your shop
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem for the shop or its customers?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to happen?
