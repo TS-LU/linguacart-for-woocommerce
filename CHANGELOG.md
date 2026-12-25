@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 (2026-12-25)
+
+The list of editions takes much less room: one line per edition with a small flag, the language and, where the
+book comes in several, the format. Only the language of the page is in sight, the others are behind "3 more
+languages", which needs no script. The price stands in a line only where the editions cost differently. While
+nothing of a book can be bought, its editions say "Not yet available" instead of "Out of stock".
+
+Themes: the markup of the list has changed, see [docs/editions.md](docs/editions.md).
+
 ## 0.3.0 (2026-12-25)
 
 Books can form a series with volume numbers. The page of a book links the next and the other volumes, and one button

@@ -5,6 +5,8 @@ return array(
 	'language'     => 'fr_FR',
 	'plural-forms' => 'nplurals=2; plural=n > 1;',
 	'messages'     => array(
+		'Not yet available' => 'Pas encore disponible',
+		'%d more language' => '%d autre langue' . "\0" . '%d autres langues',
 		'This title is not available in the language of this page. Preselected edition: {edition}.' => 'Ce titre n’est pas disponible dans la langue de cette page. Édition présélectionnée : {edition}.',
 		'This title is not available in the language of this page. Please choose an edition.' => 'Ce titre n’est pas disponible dans la langue de cette page. Veuillez choisir une édition.',
 		'A book in this order is being changed. Please add it to your cart again.' => 'Un livre de cette commande est en cours de modification. Veuillez l’ajouter à nouveau au panier.',

@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ Address bases such as /product/ are the same in all languages, and values of att
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.4.0 =
+* The list of editions is compact: one line per edition with a flag, the other languages can be opened.
 
 = 0.3.0 =
 * Series with volume numbers, and one button for the whole series in one edition.

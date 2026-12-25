@@ -57,7 +57,14 @@ const submit = ( page ) => Promise.all( [ page.waitForEvent( 'load' ), page.clic
 const cart = async ( page ) => Object.fromEntries( ( await ( await page.context().request.get( `${ base }/wp-json/wc/store/v1/cart` ) ).json() ).items.map( ( item ) => [ item.id, item.quantity ] ) );
 const same = ( a, b ) => JSON.stringify( Object.entries( a ).sort() ) === JSON.stringify( Object.entries( b ).sort() );
 const errors = async ( page ) => ( await page.locator( '.woocommerce-error, .wc-block-components-notice-banner.is-error' ).allInnerTexts() ).join( ' ' );
+// The other languages are closed: the summary opens them, without a script.
+const expand = async ( page ) => {
+	if ( await page.locator( '.linguacart-more:not([open])' ).count() ) {
+		await page.click( '.linguacart-more summary' );
+	}
+};
 const fill = async ( page, quantities ) => {
+	await expand( page );
 	for ( const [ id, quantity ] of quantities ) {
 		await field( page, id ).fill( String( quantity ) );
 	}
@@ -78,6 +85,19 @@ try {
 	for ( const [ lang, [ quantity, unavailable ] ] of Object.entries( words ) ) {
 		page = await open( lang, 'listenbuch' );
 		const rows = page.locator( '.linguacart-edition-list li' );
+		const inSight = await page.locator( '.linguacart-edition-list li:visible' ).count();
+		if ( lang === 'it' ) {
+			check( 'it: without an edition in the language all are in sight', inSight === 4 && await page.locator( '.linguacart-more' ).count() === 0, String( inSight ) );
+		} else {
+			const summary = { de: '2 weitere Sprachen', en: '2 more languages', fr: '2 autres langues' }[ lang ];
+			check( `${ lang }: only the language of the page is in sight, the others are counted`, inSight === ( lang === 'de' ? 2 : 1 ) && ( await page.locator( '.linguacart-more summary' ).innerText() ).trim() === summary, `${ inSight }` );
+		}
+		const flag = page.locator( `.linguacart-edition-list li:has(#linguacart-quantity-${ list[ 'en e-book' ] }) img.linguacart-flag` );
+		check( `${ lang }: the flag is decoration beside the name`, ( await flag.getAttribute( 'src' ) ).endsWith( '/assets/flags/en.svg' ) && await flag.getAttribute( 'alt' ) === '' );
+		const amounts = await Promise.all( [ 'de e-book', 'en e-book', 'fr e-book', 'de printed' ].map( ( e ) => page.locator( `#linguacart-quantity-${ list[ e ] }-price` ).count().then( async ( found ) => ( found ? ( await page.locator( `#linguacart-quantity-${ list[ e ] }-price` ).textContent() ).match( /\d+/ )?.[ 0 ] : '' ) ) ) );
+		const sold = ( await page.locator( `.linguacart-unavailable .linguacart-edition-price` ).textContent() ).match( /\d+/ )?.[ 0 ];
+		check( `${ lang }: each row has its own price where the editions cost differently`, await page.locator( '.linguacart-edition-list .price' ).count() === 4 && amounts.slice( 0, 3 ).join() === '9,9,9' && sold === '19', `${ amounts } ${ sold }` );
+		await expand( page );
 		const text = await page.locator( '.linguacart-edition-list' ).innerText();
 		const values = await Promise.all( [ 'de e-book', 'en e-book', 'fr e-book' ].map( ( e ) => field( page, list[ e ] ).inputValue() ) );
 		const expected = [ 'de', 'en', 'fr' ].map( ( l ) => ( l === ( lang === 'it' ? 'de' : lang ) ? '1' : '0' ) );
@@ -136,6 +156,7 @@ try {
 	await fill( page, [ [ list[ 'de e-book' ], 2 ], [ list[ 'fr e-book' ], 2 ] ] );
 	await submit( page );
 	check( 'not enough stock for all: nothing is added, the edition is named', same( await cart( page ), {} ) && ( await errors( page ) ).includes( 'Französisch' ) && ( await errors( page ) ).includes( 'nichts in den Warenkorb' ), `${ JSON.stringify( await cart( page ) ) } ${ await errors( page ) }` );
+	check( 'a quantity in another language keeps the list open after a refusal', await page.locator( '.linguacart-more[open]' ).count() === 1 );
 	check( 'the quantities stay as entered', await field( page, list[ 'fr e-book' ] ).inputValue() === '2' );
 	// What was in the cart before stays.
 	await fill( page, [ [ list[ 'de e-book' ], 1 ], [ list[ 'fr e-book' ], 0 ] ] );
@@ -200,7 +221,70 @@ try {
 		shell( [ 'rm', '-f', texts, paged ] );
 	}
 
+	page = await open( 'de', 'listenbuch' );
+	await page.goto( `${ base }/produkt/listenbuch/?attribute_pa_book-language=fr&attribute_pa_format=e-book` );
+	check( 'an address naming another language opens the list', await field( page, list[ 'fr e-book' ] ).isVisible() );
+	await page.context().close();
+
+	// A theme that centers the buying area.
+	page = await open( 'de', 'listenbuch' );
+	const align = await page.evaluate( () => {
+		document.querySelector( '.linguacart-edition-list' ).parentElement.style.textAlign = 'center';
+		return getComputedStyle( document.querySelector( '.linguacart-edition-name' ) ).textAlign;
+	} );
+	check( 'the rows set their own alignment', align === 'start', align );
+	await page.context().close();
+
+	// With JavaScript, the part cannot be closed over a chosen quantity.
+	const scripted = await browser.newContext( devices.pc );
+	page = await scripted.newPage();
+	await page.goto( `${ base }/produkt/listenbuch/` );
+	const summary = page.locator( '.linguacart-more summary' );
+	const isOpen = () => page.locator( '.linguacart-more' ).evaluate( ( more ) => new Promise( ( resolve ) => setTimeout( () => resolve( more.open ), 100 ) ) );
+	await fill( page, [ [ list[ 'fr e-book' ], 2 ] ] );
+	await summary.click();
+	check( 'the list stays open over a chosen quantity', await isOpen() && await field( page, list[ 'fr e-book' ] ).isVisible() );
+	await field( page, list[ 'fr e-book' ] ).fill( '0' );
+	await summary.click();
+	check( 'without a quantity it closes', ! ( await isOpen() ) );
+	await scripted.close();
+
+	// The same entered price in two tax classes: the prices shown differ, so each row has one.
+	const before = JSON.parse( php( `$keys = array( 'woocommerce_calc_taxes', 'woocommerce_tax_display_shop', 'woocommerce_prices_include_tax', 'woocommerce_default_customer_address' );
+		echo wp_json_encode( array_combine( $keys, array_map( 'get_option', $keys ) ) );` ) );
+	const rates = JSON.parse( php( `update_option( 'woocommerce_calc_taxes', 'yes' ); update_option( 'woocommerce_tax_display_shop', 'incl' ); update_option( 'woocommerce_prices_include_tax', 'no' ); update_option( 'woocommerce_default_customer_address', 'base' );
+		$e = wc_get_product( ${ once[ 'fr e-book' ] } ); $e->set_tax_class( 'reduced-rate' ); $e->save();
+		$ids = array();
+		foreach ( array( '' => '17', 'reduced-rate' => '3' ) as $class => $rate ) {
+			$ids[] = WC_Tax::_insert_tax_rate( array( 'tax_rate' => $rate, 'tax_rate_name' => 'Test', 'tax_rate_class' => $class, 'tax_rate_priority' => 1 ) );
+		}
+		wc_delete_product_transients( ${ once.id } ); echo wp_json_encode( $ids );` ) );
+	try {
+		page = await open( 'de', 'einzelbuch' );
+		await expand( page );
+		const prices = await page.locator( '.linguacart-edition-list .price' ).allInnerTexts();
+		check( 'tax classes apart: each row has its price', prices.length === 2 && prices[ 0 ] !== prices[ 1 ], prices.join( ' / ' ) );
+		await page.context().close();
+	} finally {
+		php( `foreach ( array( ${ rates } ) as $id ) { WC_Tax::_delete_tax_rate( $id ); }
+			foreach ( json_decode( '${ JSON.stringify( before ) }', true ) as $key => $value ) { false === $value ? delete_option( $key ) : update_option( $key, $value ); }
+			$e = wc_get_product( ${ once[ 'fr e-book' ] } ); $e->set_tax_class( '' ); $e->save(); wc_delete_product_transients( ${ once.id } );` );
+	}
+
+	const stock = ( status ) => php( `foreach ( wc_get_product( ${ once.id } )->get_children() as $id ) { $e = wc_get_product( $id ); $e->set_stock_status( '${ status }' ); $e->save(); }` );
+	stock( 'outofstock' );
+	try {
+		page = await open( 'de', 'einzelbuch' );
+		await expand( page );
+		const text = await page.locator( '.linguacart-edition-list' ).innerText();
+		check( 'nothing to buy: not yet available, no button, one price above', text.split( 'Noch nicht erhältlich' ).length === 3 && ! text.includes( 'Nicht vorrätig' ) && await page.locator( '.linguacart-edition-list button, .linguacart-edition-list .price' ).count() === 0, text );
+		await page.context().close();
+	} finally {
+		stock( 'instock' );
+	}
+
 	page = await open( 'fr', 'einzelbuch' );
+	await expand( page );
 	check( 'sold individually: the field allows one', await field( page, once[ 'fr e-book' ] ).getAttribute( 'max' ) === '1' );
 	// A form that was not filled in by the page.
 	const send = async ( quantities ) => ( await page.context().request.post( `${ base }/fr/produkt/einzelbuch/`, { form: { linguacart_add_editions: String( once.id ), ...Object.fromEntries( quantities.map( ( [ id, n ] ) => [ `linguacart_quantity[${ id }]`, String( n ) ] ) ) } } ) ).text();
@@ -292,7 +376,7 @@ try {
 				}
 			}
 			const quantity = row.querySelector( 'div.quantity' ).getBoundingClientRect();
-			return { broken, below: quantity.top >= row.querySelector( '.linguacart-edition-text' ).getBoundingClientRect().bottom };
+			return { broken, below: ! row.getClientRects().length || quantity.top >= row.querySelector( '.linguacart-edition-text' ).getBoundingClientRect().bottom };
 		} );
 	} );
 	check( 'narrow column: quantity below the name, no word broken', narrow.length > 0 && narrow.every( ( row ) => row.below && ! row.broken.length ), JSON.stringify( narrow ) );

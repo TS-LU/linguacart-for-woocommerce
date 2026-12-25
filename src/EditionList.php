@@ -94,53 +94,94 @@ final class EditionList {
 		}
 		$posted    = $this->posted( $product->get_id() );
 		$preferred = $this->preferred( $product, $editions );
-		$rows      = '';
-		$buyable   = false;
+		$page      = $this->provider->current();
+		$varying   = $this->varying( $editions );
+		$buyable   = array();
+		$own       = false;
+		foreach ( $editions as $edition ) {
+			$buyable[ $edition->get_id() ] = $this->buyable( $product, $edition );
+			$own                           = $own || ( '' !== $page && Editions::language_of( $edition ) === $page );
+		}
+		$nothing = ! in_array( true, $buyable, true );
+		// Whether the prices differ as they are shown.
+		$taxed_apart = $product->get_variation_price( 'min', true ) !== $product->get_variation_price( 'max', true );
+		// The rows in sight, and those behind "more languages" with the languages they are in.
+		$rows   = '';
+		$more   = '';
+		$others = array();
+		$open   = false;
 		foreach ( $this->sorted( $product, $editions, $preferred ) as $edition ) {
 			$id      = $edition->get_id();
 			$field   = 'linguacart-quantity-' . $id;
-			$name    = $this->name( $edition );
-			$can_buy = $this->buyable( $product, $edition );
+			$can_buy = $buyable[ $id ];
 			// The texts WooCommerce's own form shows for a chosen edition, with what other plugins add to them.
-			$data = $this->data( $product, $edition );
-			$info = (string) ( $data['availability_html'] ?? '' );
-			if ( ! $can_buy && '' === trim( wp_strip_all_tags( $info ) ) ) {
-				$info = '<p class="stock out-of-stock">' . esc_html__( 'Currently not available', 'linguacart-for-woocommerce' ) . '</p>' . $info;
+			$data   = $this->data( $product, $edition );
+			// WooCommerce leaves the price out where all editions cost the same: it stands above, once.
+			// It compares without tax, so tax classes can still make the prices shown differ.
+			$price = (string) ( $data['price_html'] ?? '' );
+			if ( '' === $price && $taxed_apart && apply_filters( 'woocommerce_show_variation_price', true, $product, $edition ) ) {
+				$price = '<span class="price">' . $edition->get_price_html() . '</span>';
 			}
-			$input = '';
+			$info   = (string) ( $data['availability_html'] ?? '' );
+			$status = '';
+			$input  = '';
+			$value  = 0;
 			if ( $can_buy ) {
-				$buyable = true;
-				$limits  = $this->limits( $product, $edition );
-				$value   = null === $posted ? ( $preferred === $id ? $limits['min'] : 0 ) : ( $posted[ $id ] ?? 0 );
+				$limits = $this->limits( $product, $edition );
+				$value  = null === $posted ? ( $preferred === $id ? $limits['min'] : 0 ) : ( $posted[ $id ] ?? 0 );
 				if ( $limits['min'] > 1 ) {
 					/* translators: %s: quantity */
 					$info .= '<p class="linguacart-minimum">' . esc_html( sprintf( __( 'Minimum quantity: %s', 'linguacart-for-woocommerce' ), $limits['min'] ) ) . '</p>';
 				}
 				$input = sprintf(
-					'<div class="quantity"><input type="number" class="input-text qty text" id="%1$s" name="%2$s[%3$d]" value="%4$s" min="0"%5$s step="%6$s" inputmode="numeric" autocomplete="off" aria-describedby="%1$s-info" /></div>',
+					'<div class="quantity"><input type="number" class="input-text qty text" id="%1$s" name="%2$s[%3$d]" value="%4$s" min="0"%5$s step="%6$s" inputmode="numeric" autocomplete="off" aria-describedby="%7$s%1$s-info" /></div>',
 					esc_attr( $field ),
 					esc_attr( self::QUANTITIES ),
 					$id,
 					esc_attr( (string) $value ),
 					null === $limits['max'] ? '' : ' max="' . esc_attr( (string) $limits['max'] ) . '"',
-					esc_attr( (string) $limits['step'] )
+					esc_attr( (string) $limits['step'] ),
+					'' === $price ? '' : esc_attr( $field . '-price ' )
 				);
+			} else {
+				// In place of the quantity.
+				$status = $this->status( $info, $nothing );
+				$info   = '';
 			}
 			// A word with a hyphen, such as "E-Book", stays on one line.
-			$shown       = preg_replace( '/[^\s,]+-[^\s,]+/u', '<span class="linguacart-word">$0</span>', esc_html( $name ) );
+			$shown       = preg_replace( '/[^\s,]+-[^\s,]+/u', '<span class="linguacart-word">$0</span>', esc_html( $this->short_name( $edition, $varying ) ) );
+			$shown       = $this->flag( $edition ) . $shown;
 			$label       = $can_buy
 				/* translators: %s: name of an edition, for example "French, E-book" */
 				? '<label class="linguacart-edition-name" for="' . esc_attr( $field ) . '"><span class="screen-reader-text">' . esc_html__( 'Quantity:', 'linguacart-for-woocommerce' ) . ' </span>' . $shown . '</label>'
 				: '<span class="linguacart-edition-name">' . $shown . '</span>';
 			$description = (string) ( $data['variation_description'] ?? '' );
-			$rows       .= '<li class="linguacart-edition' . ( $can_buy ? '' : ' linguacart-unavailable' ) . '"><div class="linguacart-edition-text">' . $label
-				. '<div class="linguacart-edition-info" id="' . esc_attr( $field ) . '-info"><span class="price">' . wp_kses_post( ( $data['price_html'] ?? '' ) ? $data['price_html'] : $edition->get_price_html() ) . '</span>' . wp_kses_post( $info )
-				. ( '' === $description ? '' : '<div class="linguacart-edition-description">' . wp_kses_post( $description ) . '</div>' )
-				. '</div></div>' . $input . '</li>';
+			$info        = wp_kses_post( $info )
+				. ( '' === $description ? '' : '<div class="linguacart-edition-description">' . wp_kses_post( $description ) . '</div>' );
+			$described   = ' id="' . esc_attr( $field ) . '-info"';
+			$row         = '<li class="linguacart-edition' . ( $can_buy ? '' : ' linguacart-unavailable' ) . '"><div class="linguacart-edition-text">' . $label
+				. ( $can_buy || '' !== $info ? '<div class="linguacart-edition-info"' . ( $can_buy ? $described : '' ) . '>' . $info . '</div>' : '' )
+				. '</div>' . ( '' === $price ? '' : '<div class="linguacart-edition-price" id="' . esc_attr( $field ) . '-price">' . wp_kses_post( $price ) . '</div>' )
+				. ( $can_buy ? $input : '<div class="linguacart-edition-status">' . wp_kses_post( $status ) . '</div>' ) . '</li>';
+			if ( ! $own || Editions::language_of( $edition ) === $page ) {
+				$rows .= $row;
+				continue;
+			}
+			$more .= $row;
+			$open  = $open || $value > 0;
+
+			$others[ (string) ( $edition->get_attributes( 'edit' )[ Editions::taxonomy() ] ?? '' ) ] = true;
+		}
+		if ( '' !== $more ) {
+			$count = count( $others );
+			/* translators: %d: number of languages */
+			$summary = sprintf( _n( '%d more language', '%d more languages', $count, 'linguacart-for-woocommerce' ), $count );
+			$more    = '<details class="linguacart-more"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html( $summary ) . '</summary><ul>' . $more . '</ul></details>';
+			$this->enqueue_script();
 		}
 		$this->enqueue_style();
 		$button = '';
-		if ( $buyable ) {
+		if ( ! $nothing ) {
 			$button = '<input type="hidden" name="' . esc_attr( self::BOOK ) . '" value="' . (int) $product->get_id() . '" />'
 				. '<button type="submit" class="single_add_to_cart_button button alt' . esc_attr( function_exists( 'wc_wp_theme_get_element_class_name' ) && wc_wp_theme_get_element_class_name( 'button' ) ? ' ' . wc_wp_theme_get_element_class_name( 'button' ) : '' ) . '">'
 				. esc_html( $product->single_add_to_cart_text() ) . '</button>';
@@ -148,7 +189,7 @@ final class EditionList {
 		$html = wp_kses_post( $this->editions->notice( $product ) )
 			. '<form class="linguacart-edition-list" action="' . esc_url( $product->get_permalink() ) . '" method="post">'
 			. '<fieldset><legend class="screen-reader-text">' . esc_html__( 'Editions', 'linguacart-for-woocommerce' ) . '</legend>'
-			. '<ul>' . $rows . '</ul></fieldset>' . $button . '</form>';
+			. '<ul>' . $rows . '</ul>' . $more . '</fieldset>' . $button . '</form>';
 		/**
 		 * The list of editions as it is shown, for themes that need another one. The fields are
 		 * linguacart_quantity[edition ID] and linguacart_add_editions with the ID of the book.
@@ -163,6 +204,86 @@ final class EditionList {
 	private function enqueue_style(): void {
 		$file = dirname( __DIR__ ) . '/assets/edition-list.css';
 		wp_enqueue_style( 'linguacart-edition-list', plugins_url( 'assets/edition-list.css', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( $file ) );
+	}
+
+	/** Keeps the closed part open while it holds a quantity or one is refused. The form works without. */
+	private function enqueue_script(): void {
+		$file = dirname( __DIR__ ) . '/assets/edition-list.js';
+		wp_enqueue_script( 'linguacart-edition-list', plugins_url( 'assets/edition-list.js', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( $file ), true );
+	}
+
+	/**
+	 * The attributes besides the language in which the editions differ.
+	 *
+	 * @param \WC_Product_Variation[] $editions
+	 * @return string[]
+	 */
+	private function varying( array $editions ): array {
+		$values = array();
+		foreach ( $editions as $edition ) {
+			foreach ( $edition->get_attributes( 'edit' ) as $name => $value ) {
+				$values[ $name ][ $value ] = true;
+			}
+		}
+		unset( $values[ Editions::taxonomy() ] );
+		return array_keys( array_filter( $values, static fn( $found ) => count( $found ) > 1 ) );
+	}
+
+	/**
+	 * The language of an edition, with what else tells it apart from the others.
+	 *
+	 * @param string[] $varying
+	 */
+	private function short_name( \WC_Product_Variation $edition, array $varying ): string {
+		$own  = $edition->get_attributes();
+		$keep = array();
+		foreach ( array_merge( array( Editions::taxonomy() ), $varying ) as $name ) {
+			$key = sanitize_title( $name );
+			if ( isset( $own[ $key ] ) ) {
+				$keep[ $key ] = $own[ $key ];
+			}
+		}
+		return $keep ? wp_strip_all_tags( wc_get_formatted_variation( $keep, true, false ) ) : $this->name( $edition );
+	}
+
+	/** A small flag before the name of the language, which says it. Nothing for a language without one. */
+	private function flag( \WC_Product_Variation $edition ): string {
+		$language = Editions::language_of( $edition );
+		if ( '' === $language ) {
+			return '';
+		}
+		$locale = $this->provider->locale( $language );
+		$code   = strtolower( (string) strtok( '' === $locale ? $language : $locale, '_-' ) );
+		$url    = preg_match( '/^[a-z]{2,3}$/', $code ) && is_file( dirname( __DIR__ ) . '/assets/flags/' . $code . '.svg' )
+			? plugins_url( 'assets/flags/' . $code . '.svg', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' )
+			: '';
+		/**
+		 * The flag beside the language of an edition. An empty text shows none.
+		 *
+		 * @param string $url      Address of the picture, empty for a language without one.
+		 * @param string $language Language of the edition.
+		 */
+		$url = (string) apply_filters( 'linguacart_edition_flag', $url, $language );
+		return '' === $url ? '' : '<img class="linguacart-flag" src="' . esc_url( $url ) . '" alt="" width="20" height="14" />';
+	}
+
+	/**
+	 * What stands in place of the quantity of an edition that cannot be bought.
+	 *
+	 * @param string $availability Availability text of WooCommerce, with what other plugins made of it.
+	 * @param bool   $nothing      Whether no edition of the book can be bought.
+	 */
+	private function status( string $availability, bool $nothing ): string {
+		$not_yet = esc_html__( 'Not yet available', 'linguacart-for-woocommerce' );
+		// Before a book appears, "out of stock" would say the wrong thing. Other texts stay.
+		if ( $nothing ) {
+			$sold_out     = preg_quote( __( 'Out of stock', 'woocommerce' ), '#' ); // phpcs:ignore WordPress.WP.I18n.TextDomainMismatch -- WooCommerce's own text is looked for.
+			$availability = (string) preg_replace( '#(<p class="stock out-of-stock">)\s*' . $sold_out . '\s*(</p>)#u', '${1}' . $not_yet . '${2}', $availability );
+		}
+		if ( '' !== trim( wp_strip_all_tags( $availability ) ) ) {
+			return $availability;
+		}
+		return '<p class="stock out-of-stock">' . ( $nothing ? $not_yet : esc_html__( 'Currently not available', 'linguacart-for-woocommerce' ) ) . '</p>' . $availability;
 	}
 
 	public function name( \WC_Product_Variation $edition ): string {

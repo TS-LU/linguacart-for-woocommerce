@@ -42,11 +42,26 @@ another text in the default language use the filter `linguacart_edition_notice`.
 Tick **List of editions** under WooCommerce > Settings > Products > Book editions to let customers take several
 editions of a book at once, three German, two French and one English for example. It is off as installed.
 
-In place of the two selectors the product page then lists every edition with its price, its availability text and a
-quantity, and one button adds them all. The preselected edition comes first with a quantity of one, the others in the
-language of the page follow, then the rest, each sorted by language and format. Description and availability are the
-ones `woocommerce_available_variation` gives WooCommerce's own form, so what other plugins add there shows too. It is a plain form: it needs no script, so it also works under a strict
-Content-Security-Policy.
+In place of the two selectors the product page then lists one line per edition: a flag, the language, further
+attributes such as the format where the editions differ in them, and on the right a quantity or, for one that cannot
+be bought, its availability text. One button adds them all.
+
+Only the editions in the language of the page are in sight. The others are behind "3 more languages" (`<details>`,
+so it works without a script and with the keyboard). That part is open when it holds a quantity: preselected by an
+address, or entered in a form that was refused. With JavaScript it cannot be closed over a chosen quantity;
+without it the browser closes it, and the message after adding and the cart name the edition. A book without an edition in the language of the page shows all.
+
+A line has a price only where the editions cost differently: as WooCommerce's own form, and also where only
+the tax class makes the prices shown differ. The preselected
+edition comes first among its group with a quantity of one, and each group is sorted by language and format.
+Description and availability are the ones `woocommerce_available_variation` gives WooCommerce's own form, so what
+other plugins add there shows too. While no edition of a book can be bought, "Out of stock" reads "Not yet
+available"; texts of other plugins stay. It is a plain form that works under a strict Content-Security-Policy. A
+small script only keeps the closed part open while it holds a quantity, and opens it if the browser refuses one.
+
+The flags are pictures shipped with the plugin (German, English, French, Italian, Spanish, Dutch, Polish,
+Luxembourgish), drawn for this plugin and under the same license, hidden from screen readers. Filter `linguacart_edition_flag` ( `$url`, `$language` ) changes one,
+an empty text removes it.
 
 - An edition that cannot be bought yet, a printed one before it appears for example, stays in the list without a
   quantity. It needs a price. Set it to out of stock, or use `woocommerce_variation_is_purchasable` and
@@ -64,6 +79,12 @@ Content-Security-Policy.
 For themes: filter `linguacart_edition_list` ( `$show`, `$product` ) decides per book, filter
 `linguacart_edition_list_html` ( `$html`, `$product`, `$editions` ) replaces the markup. The fields are
 `linguacart_quantity[edition ID]` and `linguacart_add_editions` with the ID of the book.
+
+The plugin brings only the layout; fonts, colors and the button are the theme's. Classes: `linguacart-edition-list`
+(form), `linguacart-edition` and `linguacart-unavailable` (line), `linguacart-edition-text`,
+`linguacart-edition-name`, `linguacart-flag`, `linguacart-edition-price`, `linguacart-edition-info`, `linguacart-edition-description`,
+`linguacart-minimum`, `linguacart-edition-status` (in place of the quantity), `linguacart-more` (closed part, with
+its `summary`).
 
 Books that belong together can form a [series](series.md).
 
