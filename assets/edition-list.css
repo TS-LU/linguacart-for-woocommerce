@@ -2,17 +2,27 @@
 /* The rows read from the start even where a theme centers the buying area. The button follows the theme. */
 .linguacart-edition-list fieldset { text-align: start; border: 0; margin: 0 0 1em; padding: 0; min-width: 0; }
 .linguacart-edition-list ul { list-style: none; margin: 0; padding: 0; }
-.linguacart-edition-list li.linguacart-edition { display: flex; flex-wrap: wrap; gap: 0.25em 1em; align-items: center; margin: 0; padding: 0.4em 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
+.linguacart-edition-list li.linguacart-edition { display: flex; flex-wrap: wrap; gap: 0 0.6em; align-items: center; margin: 0; padding: 1px 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
 /* The quantity moves below the text where the column is too narrow for both. */
-.linguacart-edition-list .linguacart-edition-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+.linguacart-edition-list .linguacart-edition-text { flex: 1 1 7em; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .linguacart-edition-list .linguacart-edition-name { display: block; margin: 0; font-weight: 700; }
 .linguacart-edition-list .linguacart-word { display: inline-block; max-width: 100%; }
 .linguacart-edition-list .linguacart-edition-info p { margin: 0; }
-.linguacart-edition-list div.quantity { flex: 0 0 auto; margin: 0; float: none; }
-.linguacart-edition-list input.qty { width: 4.5em; min-height: 44px; }
+/* Themes give quantity fields a large box of their own, which would make every line twice as high. */
+.linguacart-edition-list div.quantity { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; width: auto; margin: 0 0 0 auto !important; padding: 0; float: none; }
+.linguacart-edition-list div.quantity input.qty { box-sizing: border-box !important; width: 3em !important; min-width: 0 !important; height: 44px !important; min-height: 44px !important; margin: 0 !important; padding: 0 0.25em !important; line-height: normal !important; text-align: center; }
+.linguacart-edition-list div.quantity button.linguacart-step { box-sizing: border-box; flex: 0 0 44px; width: 44px; min-width: 0; height: 44px; min-height: 44px; margin: 0; padding: 0; border: 1px solid rgba(128, 128, 128, 0.35); background: transparent !important; box-shadow: none; color: inherit !important; font: inherit; font-size: 1.25em !important; line-height: 1 !important; letter-spacing: 0; text-align: center; cursor: pointer; touch-action: manipulation; }
+.linguacart-edition-list div.quantity button.linguacart-step[hidden] { display: none; }
+.linguacart-edition-list div.quantity button.linguacart-step[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+/* With minus and plus beside it, the field needs no arrows, and no second pair of buttons from a theme. */
+.linguacart-edition-list div.linguacart-stepped input.qty { appearance: textfield; -moz-appearance: textfield; }
+.linguacart-edition-list div.linguacart-stepped input.qty::-webkit-inner-spin-button,
+.linguacart-edition-list div.linguacart-stepped input.qty::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.linguacart-edition-list div.linguacart-stepped > :not(input):not(.linguacart-step) { display: none !important; }
 .linguacart-edition-list .single_add_to_cart_button { min-height: 44px; }
 .linguacart-edition-list img.linguacart-flag { display: inline-block; width: 1.25em; height: auto; margin: 0 0.5em 0 0; vertical-align: -0.05em; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.35); }
 .linguacart-edition-list .linguacart-edition-price { flex: 0 0 auto; margin-left: auto; white-space: nowrap; }
 .linguacart-edition-list .linguacart-edition-status { flex: 0 1 auto; margin-left: auto; text-align: right; }
 .linguacart-edition-list .linguacart-edition-status p { margin: 0; }
-.linguacart-edition-list .linguacart-more summary { cursor: pointer; padding: 0.6em 0; min-height: 44px; box-sizing: border-box; }
+.linguacart-edition-list .linguacart-more { margin: 0; padding: 0; }
+.linguacart-edition-list .linguacart-more summary { cursor: pointer; margin: 0; padding: 0; min-height: 44px; line-height: 44px; box-sizing: border-box; }

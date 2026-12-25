@@ -133,8 +133,8 @@ final class EditionList {
 					/* translators: %s: quantity */
 					$info .= '<p class="linguacart-minimum">' . esc_html( sprintf( __( 'Minimum quantity: %s', 'linguacart-for-woocommerce' ), $limits['min'] ) ) . '</p>';
 				}
-				$input = sprintf(
-					'<div class="quantity"><input type="number" class="input-text qty text" id="%1$s" name="%2$s[%3$d]" value="%4$s" min="0"%5$s step="%6$s" inputmode="numeric" autocomplete="off" aria-describedby="%7$s%1$s-info" /></div>',
+				$field_html = sprintf(
+					'<input type="number" class="input-text qty text" id="%1$s" name="%2$s[%3$d]" value="%4$s" min="0"%5$s step="%6$s" inputmode="numeric" autocomplete="off" aria-describedby="%7$s%1$s-info" />',
 					esc_attr( $field ),
 					esc_attr( self::QUANTITIES ),
 					$id,
@@ -143,6 +143,15 @@ final class EditionList {
 					esc_attr( (string) $limits['step'] ),
 					'' === $price ? '' : esc_attr( $field . '-price ' )
 				);
+				// Minus and plus stay hidden until the script shows them: without it they would do nothing.
+				$name  = $this->short_name( $edition, $varying );
+				$input = '<div class="quantity linguacart-stepper" data-min="' . esc_attr( (string) $limits['min'] ) . '">'
+					/* translators: %s: name of an edition, for example "French, E-book" */
+					. $this->step_button( -1, $field, sprintf( __( 'Decrease quantity: %s', 'linguacart-for-woocommerce' ), $name ) )
+					. $field_html
+					/* translators: %s: name of an edition, for example "French, E-book" */
+					. $this->step_button( 1, $field, sprintf( __( 'Increase quantity: %s', 'linguacart-for-woocommerce' ), $name ) )
+					. '</div>';
 			} else {
 				// In place of the quantity.
 				$status = $this->status( $info, $nothing );
@@ -177,6 +186,8 @@ final class EditionList {
 			/* translators: %d: number of languages */
 			$summary = sprintf( _n( '%d more language', '%d more languages', $count, 'linguacart-for-woocommerce' ), $count );
 			$more    = '<details class="linguacart-more"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html( $summary ) . '</summary><ul>' . $more . '</ul></details>';
+		}
+		if ( '' !== $more || ! $nothing ) {
 			$this->enqueue_script();
 		}
 		$this->enqueue_style();
@@ -201,12 +212,17 @@ final class EditionList {
 		return (string) apply_filters( 'linguacart_edition_list_html', $html, $product, $editions );
 	}
 
+	private function step_button( int $direction, string $field, string $label ): string {
+		return '<button type="button" class="linguacart-step" data-direction="' . $direction . '" aria-controls="' . esc_attr( $field )
+			. '" aria-label="' . esc_attr( $label ) . '" hidden>' . ( $direction < 0 ? '&minus;' : '+' ) . '</button>';
+	}
+
 	private function enqueue_style(): void {
 		$file = dirname( __DIR__ ) . '/assets/edition-list.css';
 		wp_enqueue_style( 'linguacart-edition-list', plugins_url( 'assets/edition-list.css', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( $file ) );
 	}
 
-	/** Keeps the closed part open while it holds a quantity or one is refused. The form works without. */
+	/** Minus and plus, and the closed part stays open over a quantity or a refused one. The form works without. */
 	private function enqueue_script(): void {
 		$file = dirname( __DIR__ ) . '/assets/edition-list.js';
 		wp_enqueue_script( 'linguacart-edition-list', plugins_url( 'assets/edition-list.js', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( $file ), true );

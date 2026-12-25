@@ -22,6 +22,8 @@ return array(
 		'Pre-order, available from %s' => 'Preordine, disponibile dal %s',
 		'F j, Y' => 'j F Y',
 		'Quantity:' => 'Quantità:',
+		'Decrease quantity: %s' => 'Diminuisci la quantità: %s',
+		'Increase quantity: %s' => 'Aumenta la quantità: %s',
 		'Editions' => 'Edizioni',
 		'Currently not available' => 'Al momento non disponibile',
 		'Minimum quantity: %s' => 'Quantità minima: %s',

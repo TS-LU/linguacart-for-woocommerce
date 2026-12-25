@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 (2026-12-25)
+
+The lines of the list of editions are lower, also where a theme gives quantity fields a large box. Each quantity
+has a minus and a plus button that keep to minimum, maximum and step; the field can still be typed into, and
+without JavaScript it is the plain number field as before.
+
+Themes: the quantity now has the class `linguacart-stepper` and contains two buttons `linguacart-step`.
+
 ## 0.4.0 (2026-12-25)
 
 The list of editions takes much less room: one line per edition with a small flag, the language and, where the

@@ -104,7 +104,7 @@ try {
 		check( `${ lang }: every edition is listed, the preselected one first`, await rows.count() === 4 && await rows.first().locator( `#linguacart-quantity-${ list[ `${ lang === 'it' ? 'de' : lang } e-book` ] }` ).count() === 1, text );
 		check( `${ lang }: one piece of the edition in the language of the page`, values.join() === expected.join(), values.join() );
 		check( `${ lang }: the sold out edition is shown without a quantity`, await field( page, list[ 'de printed' ] ).count() === 0 && new RegExp( unavailable, 'i' ).test( text ), text );
-		check( `${ lang }: the quantity fields are labelled`, ( await page.getByLabel( quantity ).count() ) === 3, String( await page.getByLabel( quantity ).count() ) );
+		check( `${ lang }: the quantity fields are labelled`, ( await page.getByLabel( quantity ).and( page.locator( 'input' ) ).count() ) === 3, String( await page.getByLabel( quantity ).and( page.locator( 'input' ) ).count() ) );
 		check( `${ lang }: the notice appears only without an edition in the language`, await page.locator( '.linguacart-edition-notice' ).count() === ( lang === 'it' ? 1 : 0 ) );
 		await page.context().close();
 	}
@@ -248,6 +248,67 @@ try {
 	await summary.click();
 	check( 'without a quantity it closes', ! ( await isOpen() ) );
 	await scripted.close();
+
+	// Minus and plus, with a theme that gives quantity fields a large box and brings its own buttons.
+	const roomy = await browser.newContext( devices.phone );
+	page = await roomy.newPage();
+	await page.goto( `${ base }/produkt/listenbuch/` );
+	await page.addStyleTag( { content: '.quantity input.qty, input[type=number] { padding: 30px; height: 74px; margin: 10px 0; } button { padding: 20px 40px; min-width: 120px; }' } );
+	await page.evaluate( () => document.querySelector( '.linguacart-stepper' ).insertAdjacentHTML( 'beforeend', '<button type="button" class="plus">+</button>' ) );
+	const step = ( id, direction ) => page.locator( `button[aria-controls="linguacart-quantity-${ id }"][data-direction="${ direction }"]` );
+	const locked = async ( id, direction ) => ( await step( id, direction ).getAttribute( 'aria-disabled' ) ) === 'true';
+	const own = list[ 'de e-book' ];
+	const boxes = await Promise.all( [ step( own, -1 ), field( page, own ), step( own, 1 ) ].map( ( part ) => part.boundingBox() ) );
+	check( 'minus, field and plus in one line, 44 px to tap', boxes[ 0 ].x < boxes[ 1 ].x && boxes[ 1 ].x < boxes[ 2 ].x && boxes.every( ( box ) => box.y === boxes[ 1 ].y && Math.round( box.height ) === 44 ) && Math.round( boxes[ 0 ].width ) === 44, JSON.stringify( boxes ) );
+	check( 'a theme’s own buttons are not shown twice', ! ( await page.locator( 'button.plus' ).isVisible() ) );
+	check( 'the buttons name the language', ( await step( own, 1 ).getAttribute( 'aria-label' ) ) === 'Menge erhöhen: Deutsch, E-Book' || ( await step( own, 1 ).getAttribute( 'aria-label' ) ) === 'Menge erhöhen: Deutsch' );
+	await step( own, -1 ).click();
+	check( 'minus goes down to 0 and is locked there', await field( page, own ).inputValue() === '0' && await locked( own, -1 ) );
+	await step( own, 1 ).click();
+	await step( own, 1 ).click();
+	check( 'plus counts up', await field( page, own ).inputValue() === '2' && ! ( await locked( own, -1 ) ) );
+	await expand( page );
+	await step( list[ 'fr e-book' ], 1 ).click();
+	await page.locator( '.linguacart-more summary' ).click();
+	await page.waitForTimeout( 100 );
+	check( 'a quantity set with plus keeps the part open', await page.locator( '.linguacart-more[open]' ).count() === 1 );
+	await shot( page, 'edition-list stepper' );
+	await submit( page );
+	check( 'the quantities set with the buttons are added', same( await cart( page ), { [ own ]: 2, [ list[ 'fr e-book' ] ]: 1 } ), JSON.stringify( await cart( page ) ) );
+	// One format and one price: nothing but the language in a line.
+	await page.goto( `${ base }/produkt/einzelbuch/` );
+	await page.addStyleTag( { content: '.quantity input.qty, input[type=number] { padding: 30px; height: 74px; margin: 10px 0; } button { padding: 20px 40px; min-width: 120px; }' } );
+	const heights = await page.locator( '.linguacart-edition-list li:visible, .linguacart-more summary' ).evaluateAll( ( lines ) => lines.map( ( line ) => Math.round( line.getBoundingClientRect().height ) ) );
+	check( 'lines stay low in such a theme', heights.length === 2 && heights.every( ( height ) => height >= 44 && height <= 48 ), heights.join() );
+	await shot( page, 'edition-list compact' );
+	await roomy.close();
+
+	const bare = await browser.newContext( { ...devices.phone, javaScriptEnabled: false } );
+	page = await bare.newPage();
+	await page.goto( `${ base }/produkt/listenbuch/` );
+	check( 'without a script: the number field and no buttons', await field( page, own ).isVisible() && await page.locator( '.linguacart-step:visible' ).count() === 0 );
+	await bare.close();
+
+	const bounded = '/var/www/html/wp-content/mu-plugins/linguacart-test-bounds.php';
+	mu( bounded, `<?php add_filter( 'woocommerce_quantity_input_args', static fn( $a ) => array_merge( $a, array( 'min_value' => 4, 'max_value' => 8, 'step' => 2 ) ) );` );
+	try {
+		const context = await browser.newContext( devices.pc );
+		page = await context.newPage();
+		await page.goto( `${ base }/produkt/listenbuch/` );
+		const id = list[ 'de e-book' ];
+		const plus = page.locator( `button[aria-controls="linguacart-quantity-${ id }"][data-direction="1"]` );
+		const minus = page.locator( `button[aria-controls="linguacart-quantity-${ id }"][data-direction="-1"]` );
+		const seen = [];
+		for ( const button of [ minus, plus, plus, plus, minus ] ) {
+			await button.click( { force: true } );
+			seen.push( await field( page, id ).inputValue() );
+		}
+		await plus.click();
+		check( 'minimum, maximum and step hold for the buttons', seen.join() === '0,4,6,8,6' && await field( page, id ).inputValue() === '8' && await plus.getAttribute( 'aria-disabled' ) === 'true', seen.join() );
+		await page.context().close();
+	} finally {
+		shell( [ 'rm', bounded ] );
+	}
 
 	// The same entered price in two tax classes: the prices shown differ, so each row has one.
 	const before = JSON.parse( php( `$keys = array( 'woocommerce_calc_taxes', 'woocommerce_tax_display_shop', 'woocommerce_prices_include_tax', 'woocommerce_default_customer_address' );
