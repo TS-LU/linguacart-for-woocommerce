@@ -46,7 +46,7 @@ final class Catalog {
 	/** @return string[] Languages in which customers see the default language. */
 	public function missing( array $entry ): array {
 		// An address of its own is optional.
-		return 'slug' === $entry['field'] || '' === trim( $entry['original'] ) ? array() : array_keys( $entry['translations'], '', true );
+		return 'slug' === $entry['field'] || ! empty( $entry['optional'] ) || '' === trim( $entry['original'] ) ? array() : array_keys( $entry['translations'], '', true );
 	}
 
 	/** One text, or null where the shop has no such object or field. */
@@ -223,6 +223,10 @@ final class Catalog {
 		$entries = array();
 		// WordPress stores "&" in names as an entity, translations are stored as entered.
 		foreach ( array( 'name' => array( 'text', wp_specialchars_decode( $term->name, ENT_QUOTES ) ), 'slug' => array( 'slug', urldecode( $term->slug ) ), 'description' => array( 'html', $term->description ) ) as $field => list( $kind, $original ) ) {
+			// A series has no page of its own: only its name is shown.
+			if ( Series::TAXONOMY === $term->taxonomy && 'name' !== $field ) {
+				continue;
+			}
 			$entries[] = $this->entry( 'term', $id, $field, $term->taxonomy . ': ' . $term->slug, $kind, $original, static fn( $language ) => Translations::term( $id, $field, $language ) );
 		}
 		return $entries;
@@ -240,7 +244,12 @@ final class Catalog {
 	private function shop(): array {
 		$entries = array();
 		foreach ( $this->texts->fields() as $key => $field ) {
-			$entries[] = $this->entry( 'shop', 0, (string) $key, 'shop', (string) $field['type'], $field['original'], static fn( $language ) => ShopTexts::translation( (string) $key, $language ) );
+			$entry = $this->entry( 'shop', 0, (string) $key, 'shop', (string) $field['type'], $field['original'], static fn( $language ) => ShopTexts::translation( (string) $key, $language ) );
+			// A name another plugin translates itself can be replaced, but is not missing.
+			if ( ! empty( $field['external'] ) && ! array_filter( $entry['translations'], 'strlen' ) ) {
+				$entry['optional'] = true;
+			}
+			$entries[] = $entry;
 		}
 		return $entries;
 	}

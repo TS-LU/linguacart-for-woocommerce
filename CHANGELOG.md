@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+Books can form a series with volume numbers. The page of a book links the next and the other volumes, and one button
+puts the whole series into the cart in one edition. See [docs/series.md](docs/series.md).
+
+Book data for search engines (schema.org `Book` with every edition), switched on under
+WooCommerce > Settings > Products > Book editions, off as installed.
+
+Long edition names with hyphens no longer reach out of narrow columns. Shop texts no longer reports a missing
+translation for the name of a payment method that comes from the payment plugin itself; such names are now
+also part of the CSV export and can be imported.
+
 ## 0.2.0 (2026-12-25)
 
 A translated slug per language for products, categories, tags, brands and attribute values, entered in the field

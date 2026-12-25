@@ -134,6 +134,13 @@ final class ShopTexts {
 		return (string) $gateway->$field;
 	}
 
+	/** Whether the shop has written this text, not the code of the payment plugin, which translates it itself. */
+	public static function gateway_own( \WC_Payment_Gateway $gateway, string $field ): bool {
+		// Some plugins store it under a key of their own.
+		return isset( $gateway->form_fields[ $field ] )
+			|| in_array( (string) $gateway->$field, (array) get_option( $gateway->get_option_key(), array() ), true );
+	}
+
 	public function gateway_title( $title, $id = '' ) {
 		return $this->get( "gateway:$id:title", (string) $title );
 	}

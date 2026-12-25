@@ -65,6 +65,8 @@ For themes: filter `linguacart_edition_list` ( `$show`, `$product` ) decides per
 `linguacart_edition_list_html` ( `$html`, `$product`, `$editions` ) replaces the markup. The fields are
 `linguacart_quantity[edition ID]` and `linguacart_add_editions` with the ID of the book.
 
+Books that belong together can form a [series](series.md).
+
 ## Prices
 
 All languages of a book cost the same per format, unless an edition has its own price. Leave the price of an

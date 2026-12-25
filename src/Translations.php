@@ -12,7 +12,7 @@ final class Translations {
 	public const LABELS = 'linguacart_attribute_labels';
 
 	/** Categories, tags and brands of products. Attributes have a taxonomy each. */
-	private const TAXONOMIES = array( 'product_cat', 'product_tag', 'product_brand' );
+	private const TAXONOMIES = array( 'product_cat', 'product_tag', 'product_brand', Series::TAXONOMY );
 
 	public static function register(): void {
 		foreach ( array( 'post', 'term' ) as $type ) {

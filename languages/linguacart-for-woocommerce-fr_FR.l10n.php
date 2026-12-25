@@ -32,5 +32,13 @@ return array(
 		'%1$s: the minimum quantity is %2$s.' => '%1$s : la quantité minimale est de %2$s.',
 		'%1$s: the maximum quantity is %2$s, including what is already in your cart.' => '%1$s : la quantité maximale est de %2$s, y compris ce qui est déjà dans votre panier.',
 		'%1$s: the quantity has to be a multiple of %2$s, including what is already in your cart.' => '%1$s : la quantité doit être un multiple de %2$s, y compris ce qui est déjà dans votre panier.',
+		'Series: %s' => 'Série : %s',
+		'Next volume:' => 'Tome suivant :',
+		'Volume %1$s: %2$s' => 'Tome %1$s : %2$s',
+		'Edition of all volumes' => 'Édition de tous les tomes',
+		'Add the whole series to cart' => 'Ajouter toute la série au panier',
+		'%s: there is no such edition.' => '%s : cette édition n’existe pas.',
+		'%s: there are several such editions, choose one on the page of the book.' => '%s : il existe plusieurs éditions de ce type, choisissez-en une sur la page du livre.',
+		'Not added: %s' => 'Non ajouté : %s',
 	),
 );

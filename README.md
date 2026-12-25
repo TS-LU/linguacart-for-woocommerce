@@ -40,6 +40,9 @@ price and orders stay with one product. Only its texts are translated.
 - simple products you already sell can be converted into books with editions under Products > Book editions. A dry run
   shows first what would happen, and a product can be turned back as long as no edition was ordered
 - delivery time, manufacturer, responsible person and safety information for printed books
+- series with volume numbers: the page of a book links the next and the other volumes, and one button puts the whole
+  series into the cart in one edition
+- if you switch it on, book data for search engines (schema.org) with every edition
 
 It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
 
@@ -78,7 +81,6 @@ Deleting the plugin keeps your translations, unless "Delete data" is ticked in i
 
 Planned for later versions, without dates:
 
-- book data and series
 - a sales report, and a way for customers to ask for a language
 - a product feed and a two-language set
 - machine pre-translation as a first draft, switched off as installed
@@ -88,7 +90,7 @@ Planned for later versions, without dates:
 - [Addresses, language switcher and search engines](docs/addresses.md)
 - [Translated content](docs/content.md)
 - [Cart, checkout, emails and account](docs/checkout.md)
-- [Book editions](docs/editions.md) and [printed editions](docs/printed.md)
+- [Book editions](docs/editions.md), [series and book data](docs/series.md) and [printed editions](docs/printed.md)
 - [Import and export of translations](docs/import-export.md)
 - [Known limits](docs/later.md)
 - [Development and checks](docs/development.md)

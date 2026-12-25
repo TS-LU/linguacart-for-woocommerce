@@ -165,7 +165,7 @@ final class EditionList {
 		wp_enqueue_style( 'linguacart-edition-list', plugins_url( 'assets/edition-list.css', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( $file ) );
 	}
 
-	private function name( \WC_Product_Variation $edition ): string {
+	public function name( \WC_Product_Variation $edition ): string {
 		return wp_strip_all_tags( wc_get_formatted_variation( $edition->get_attributes(), true, false ) );
 	}
 
@@ -174,7 +174,7 @@ final class EditionList {
 	 *
 	 * @return array<string, mixed> Empty where a plugin took the edition out.
 	 */
-	private function data( \WC_Product_Variable $product, \WC_Product_Variation $edition ): array {
+	public function data( \WC_Product_Variable $product, \WC_Product_Variation $edition ): array {
 		$id = $edition->get_id();
 		if ( ! isset( $this->data[ $id ] ) ) {
 			$data              = $product->get_available_variation( $edition );
@@ -183,7 +183,7 @@ final class EditionList {
 		return $this->data[ $id ];
 	}
 
-	private function buyable( \WC_Product_Variable $product, \WC_Product_Variation $edition ): bool {
+	public function buyable( \WC_Product_Variable $product, \WC_Product_Variation $edition ): bool {
 		$data = $this->data( $product, $edition );
 		return $edition->is_purchasable() && $edition->is_in_stock()
 			&& ( $data['is_purchasable'] ?? true ) && ( $data['is_in_stock'] ?? true ) && ( $data['variation_is_active'] ?? true );
@@ -195,7 +195,7 @@ final class EditionList {
 	 *
 	 * @return array{min: int|float, max: int|float|null, step: int|float}
 	 */
-	private function limits( \WC_Product_Variable $product, \WC_Product_Variation $edition ): array {
+	public function limits( \WC_Product_Variable $product, \WC_Product_Variation $edition ): array {
 		$data = $this->data( $product, $edition );
 		$args = wc_get_quantity_input_args(
 			array(
@@ -353,12 +353,11 @@ final class EditionList {
 				wc_add_notice( esc_html( $problem ), 'error' );
 			}
 			wc_add_notice( esc_html__( 'Nothing was added to the cart.', 'linguacart-for-woocommerce' ), 'error' );
-			// The page is shown as usual, with the quantities as they were entered. Its editions are read again:
-			// filters of other plugins that ask which page it is could not answer that while the form was checked.
-			$this->data = array();
+			// The page is shown as usual, with the quantities as they were entered.
+			$this->forget();
 			return;
 		}
-		$this->say_added( $product, $quantities, $editions );
+		$this->say_added( $quantities, $editions );
 		$redirect = (string) apply_filters( 'woocommerce_add_to_cart_redirect', '', $product );
 		if ( '' === $redirect && 'yes' === get_option( 'woocommerce_cart_redirect_after_add' ) ) {
 			$redirect = wc_get_cart_url();
@@ -369,7 +368,7 @@ final class EditionList {
 	}
 
 	/** Why an edition cannot be added in this quantity, or an empty string. Stock is left to WooCommerce. */
-	private function problem( \WC_Product_Variable $product, \WC_Product_Variation $edition, $quantity ): string {
+	public function problem( \WC_Product_Variable $product, \WC_Product_Variation $edition, $quantity ): string {
 		$name = $this->name( $edition );
 		if ( ! $this->buyable( $product, $edition ) ) {
 			/* translators: %s: name of an edition */
@@ -401,13 +400,21 @@ final class EditionList {
 	}
 
 	/**
+	 * Has the editions read again when the page is shown after a form was checked: filters of other
+	 * plugins that ask which page it is could not answer that at that moment.
+	 */
+	public function forget(): void {
+		$this->data = array();
+	}
+
+	/**
 	 * Puts the cart back as it was. Line by line, through the methods of WooCommerce: only those
 	 * also write the cart it keeps with the account of a customer who is signed in.
 	 *
 	 * @param array<string, array<string, mixed>> $before  The lines before anything was added.
 	 * @param array<string, array<string, mixed>> $removed The lines the customer could bring back.
 	 */
-	private function take_back( array $before, array $removed ): void {
+	public function take_back( array $before, array $removed ): void {
 		foreach ( WC()->cart->get_cart_contents() as $key => $item ) {
 			if ( ! isset( $before[ $key ] ) ) {
 				WC()->cart->remove_cart_item( $key );
@@ -426,11 +433,11 @@ final class EditionList {
 	 * @param array<int, int|float>             $quantities Per edition ID.
 	 * @param array<int, \WC_Product_Variation> $editions   Per ID.
 	 */
-	private function say_added( \WC_Product $product, array $quantities, array $editions ): void {
-		$name = function ( $quoted, $id ) use ( $product, $editions ) {
+	public function say_added( array $quantities, array $editions ): void {
+		$name = function ( $quoted, $id ) use ( $editions ) {
 			$title = wp_strip_all_tags( get_the_title( $id ) );
 			return isset( $editions[ $id ] ) && '' !== $title
-				? str_replace( $title, esc_html( wp_strip_all_tags( get_the_title( $product->get_id() ) ) . ' (' . $this->name( $editions[ $id ] ) . ')' ), $quoted )
+				? str_replace( $title, esc_html( wp_strip_all_tags( get_the_title( $editions[ $id ]->get_parent_id() ) ) . ' (' . $this->name( $editions[ $id ] ) . ')' ), $quoted )
 				: $quoted;
 		};
 		add_filter( 'woocommerce_add_to_cart_item_name_in_quotes', $name, 10, 2 );
@@ -439,7 +446,7 @@ final class EditionList {
 	}
 
 	/** One edition, with the checks other plugins run on "add to cart". */
-	private function add( int $product_id, \WC_Product_Variation $edition, $quantity ): bool {
+	public function add( int $product_id, \WC_Product_Variation $edition, $quantity ): bool {
 		$attributes = $edition->get_variation_attributes();
 		return apply_filters( 'woocommerce_add_to_cart_validation', true, $product_id, $quantity, $edition->get_id(), $attributes )
 			&& false !== WC()->cart->add_to_cart( $product_id, $quantity, $edition->get_id(), $attributes );

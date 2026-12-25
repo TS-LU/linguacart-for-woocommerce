@@ -31,6 +31,12 @@ None of these loses data. They are candidates for 1.x, in no order.
 - the block "Add to cart with options" shows no delivery time next to the button. Tab, cart and checkout do
 - pre-orders are known from YITH Pre-Order. Other plugins can use the filter `linguacart_preorder_date`
 
+**Series and book data**
+
+- a book belongs to one series, and series have no page or address of their own
+- no set price or discount for a whole series
+- book data names no author, and no format for values that schema.org has no term for
+
 **Not checked**
 
 - the block editor for emails of WooCommerce, the texts YITH Pre-Order writes itself, and emails of WooCommerce

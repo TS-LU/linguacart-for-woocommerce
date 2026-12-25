@@ -58,6 +58,11 @@ final class TextsPage {
 			$add( "gateway:$id:title", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: name', 'linguacart-for-woocommerce' ), $name ), ShopTexts::gateway_original( $gateway, 'title' ) );
 			/* translators: %s: payment method */
 			$add( "gateway:$id:description", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: description', 'linguacart-for-woocommerce' ), $name ), ShopTexts::gateway_original( $gateway, 'description' ), 'html' );
+			foreach ( array( 'title', 'description' ) as $field ) {
+				if ( ! ShopTexts::gateway_own( $gateway, $field ) ) {
+					$fields[ "gateway:$id:$field" ]['external'] = true;
+				}
+			}
 			if ( isset( $gateway->form_fields['instructions'] ) ) {
 				/* translators: %s: payment method */
 				$add( "gateway:$id:instructions", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: instructions', 'linguacart-for-woocommerce' ), $name ), $settings['instructions'] ?? '', 'html' );
@@ -120,7 +125,7 @@ final class TextsPage {
 	public function missing(): array {
 		$missing = array();
 		foreach ( $this->fields() as $key => $field ) {
-			if ( '' === trim( $field['original'] ) ) {
+			if ( '' === trim( $field['original'] ) || ! empty( $field['external'] ) ) {
 				continue;
 			}
 			foreach ( array_keys( $this->targets() ) as $language ) {
@@ -225,6 +230,9 @@ final class TextsPage {
 			echo '<p class="description">' . ( '' === trim( $field['original'] )
 				? esc_html__( 'The own text of WooCommerce or LinguaCart, translated by language packs.', 'linguacart-for-woocommerce' )
 				: esc_html( $field['original'] ) ) . '</p>';
+			if ( ! empty( $field['external'] ) && '' !== trim( $field['original'] ) ) {
+				echo '<p class="description">' . esc_html__( 'Comes from the payment plugin, which may translate it itself. Fill in only to replace it.', 'linguacart-for-woocommerce' ) . '</p>';
+			}
 			foreach ( $targets as $language => $name ) {
 				$label = $field['label'] . ' (' . $name . ')';
 				$input = "linguacart_text[$key][$language]";

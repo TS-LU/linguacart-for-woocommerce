@@ -220,6 +220,13 @@ final class Details {
 		return array_values( $groups );
 	}
 
+	/** The ISBN of a product or an edition as it was entered, or an empty string. */
+	public static function isbn( \WC_Product $product ): string {
+		// Without the fallback to the product: an ISBN belongs to one edition.
+		$code = (string) $product->get_global_unique_id( 'edit' );
+		return preg_match( '/^97[89]\d{10}$|^\d{9}[\dX]$/i', str_replace( '-', '', $code ) ) ? $code : '';
+	}
+
 	/** The number of the book with its name. WooCommerce has one field for all kinds. */
 	private function code( \WC_Product $product ): string {
 		// Without the fallback to the product: an ISBN belongs to one edition.
@@ -227,7 +234,7 @@ final class Details {
 		if ( '' === $code ) {
 			return '';
 		}
-		return ( preg_match( '/^97[89]\d{10}$|^\d{9}[\dX]$/i', str_replace( '-', '', $code ) ) ? 'ISBN ' : 'GTIN ' ) . $code;
+		return ( '' === self::isbn( $product ) ? 'GTIN ' : 'ISBN ' ) . $code;
 	}
 
 	/** Tables have the classes of WooCommerce's own, so that themes style them. */

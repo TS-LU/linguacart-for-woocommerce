@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,8 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 * Editions by language and format are variations of one product, each with its own price, SKU, ISBN, stock and file.
 * The edition in the language of the page is preselected. Customers can buy several in one order.
 * If you switch it on, a book lists all its editions with a quantity each, and one button adds them to the cart.
+* Books can form a series with volume numbers. One button puts the whole series into the cart in one edition.
+* If you switch it on, book pages carry schema.org data with every edition.
 * Printed editions can show delivery time, manufacturer, responsible person and safety information, per shop, product or edition. Which of them your shop needs is for you to check.
 
 **What you need**
@@ -89,6 +91,11 @@ Address bases such as /product/ are the same in all languages, and values of att
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.3.0 =
+* Series with volume numbers, and one button for the whole series in one edition.
+* Optional book data for search engines.
+* Fixes for long edition names in narrow columns and for payment method names in Shop texts.
 
 = 0.2.0 =
 * A translated slug per language for products, categories, tags, brands and attribute values. Replaced addresses redirect.

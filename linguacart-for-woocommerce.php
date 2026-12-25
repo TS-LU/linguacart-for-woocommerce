@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LinguaCart for WooCommerce
  * Description: One product, translated storefront, several book editions. Works with Polylang.
- * Version: 0.2.0
+ * Version: 0.3.0
  * Requires at least: 7.1
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -26,6 +26,8 @@ require __DIR__ . '/src/Emails.php';
 require __DIR__ . '/src/OrderLanguage.php';
 require __DIR__ . '/src/TextsPage.php';
 require __DIR__ . '/src/Plugin.php';
+require __DIR__ . '/src/Series.php';
+require __DIR__ . '/src/BookData.php';
 require __DIR__ . '/src/Routing.php';
 require __DIR__ . '/src/SearchEngines.php';
 require __DIR__ . '/src/Search.php';
@@ -70,7 +72,10 @@ add_action(
 		$provider = function_exists( 'pll_current_language' ) ? new \LinguaCart\PolylangProvider() : new \LinguaCart\SiteProvider();
 		$editions = new \LinguaCart\Editions( $provider );
 		$editions->register();
-		( new \LinguaCart\EditionList( $editions, $provider ) )->register();
+		$list = new \LinguaCart\EditionList( $editions, $provider );
+		$list->register();
+		( new \LinguaCart\Series( $list, $provider ) )->register();
+		( new \LinguaCart\BookData() )->register();
 		( new \LinguaCart\EditionPrices( $provider ) )->register();
 		\LinguaCart\Translations::register();
 		\LinguaCart\Slugs::register();

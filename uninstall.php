@@ -30,6 +30,16 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 				)
 			);
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->termmeta} WHERE meta_key LIKE %s", $own ) );
+			// The series. Their taxonomy is not registered while the plugin is removed.
+			register_taxonomy( 'linguacart_series', array( 'product' ) );
+			$all = array(
+				'taxonomy'   => 'linguacart_series',
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			);
+			foreach ( (array) get_terms( $all ) as $series ) {
+				wp_delete_term( (int) $series, 'linguacart_series' );
+			}
 			if ( ! is_multisite() ) {
 				$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $own ) );
 			}

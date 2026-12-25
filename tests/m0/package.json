@@ -1,6 +1,6 @@
 {
 	"private": true,
 	"type": "module",
-	"scripts": { "check": "node check.mjs && node routing.mjs && node slugs.mjs && node search.mjs && node themes.mjs && node devices.mjs && node content.mjs && node checkout.mjs && node gateway-names.mjs && node emails.mjs && node paths.mjs && node editions.mjs && node editions-buy.mjs && node editions-csp.mjs && node conversion-page.mjs && node conversion-rights.mjs && node conversion-races.mjs && node editions-list.mjs && node printed.mjs && node preorders.mjs && node orders.mjs && node exchange.mjs && node hardening.mjs && node cached-texts.mjs && node cache.mjs" },
+	"scripts": { "check": "node check.mjs && node routing.mjs && node slugs.mjs && node search.mjs && node themes.mjs && node devices.mjs && node content.mjs && node checkout.mjs && node gateway-names.mjs && node emails.mjs && node paths.mjs && node editions.mjs && node editions-buy.mjs && node editions-csp.mjs && node conversion-page.mjs && node conversion-rights.mjs && node conversion-races.mjs && node editions-list.mjs && node series.mjs && node printed.mjs && node preorders.mjs && node orders.mjs && node exchange.mjs && node hardening.mjs && node cached-texts.mjs && node cache.mjs" },
 	"devDependencies": { "playwright": "1.66.1" }
 }

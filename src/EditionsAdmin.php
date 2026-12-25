@@ -70,6 +70,13 @@ final class EditionsAdmin {
 				'default' => 'no',
 			),
 			array(
+				'id'      => BookData::OPTION,
+				'type'    => 'checkbox',
+				'title'   => __( 'Book data for search engines', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'Publish structured data (schema.org Book) on the page of a book, with every edition. Leave off where your theme or SEO plugin already publishes it.', 'linguacart-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
 				'id'   => self::SECTION,
 				'type' => 'sectionend',
 			),

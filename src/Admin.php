@@ -135,6 +135,10 @@ final class Admin {
 		foreach ( $this->targets() as $language => $label ) {
 			/* translators: %s: language name */
 			$this->row( "linguacart[name][$language]", sprintf( __( 'Name (%s)', 'linguacart-for-woocommerce' ), $label ), Translations::term( $term->term_id, 'name', $language ) );
+			// A series has no page of its own: only its name is shown.
+			if ( Series::TAXONOMY === $term->taxonomy ) {
+				continue;
+			}
 			/* translators: %s: language name */
 			$this->row( "linguacart[slug][$language]", sprintf( __( 'Address (%s)', 'linguacart-for-woocommerce' ), $label ), urldecode( Translations::term( $term->term_id, 'slug', $language ) ) );
 			/* translators: %s: language name */

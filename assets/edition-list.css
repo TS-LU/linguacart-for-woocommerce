@@ -5,7 +5,7 @@
 /* The quantity moves below the text where the column is too narrow for both. */
 .linguacart-edition-list .linguacart-edition-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
 .linguacart-edition-list .linguacart-edition-name { display: block; margin: 0; font-weight: 700; }
-.linguacart-edition-list .linguacart-word { white-space: nowrap; }
+.linguacart-edition-list .linguacart-word { display: inline-block; max-width: 100%; }
 .linguacart-edition-list .linguacart-edition-info p { margin: 0; }
 .linguacart-edition-list div.quantity { flex: 0 0 auto; margin: 0; float: none; }
 .linguacart-edition-list input.qty { width: 4.5em; min-height: 44px; }
