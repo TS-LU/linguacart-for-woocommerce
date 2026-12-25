@@ -23,9 +23,11 @@ price and orders stay with one product. Only its texts are translated.
 
 - an address per language for products, categories, tags, brands and the shop, with language switcher, `hreflang`,
   canonical addresses and sitemap entries
+- a translated slug per language for products, categories, tags, brands and attribute values. Replaced addresses redirect
 - translations are entered next to the original. A missing one shows the default language, and search engines are
   kept away from pages that are not translated
 - cart, checkout and account in the language of the page, customer emails in the language of the order
+- names of payment methods can be translated, also where the payment plugin stores them under a setting of its own
 - the search finds translated titles and descriptions
 - a list of missing translations, export and import of all of them as one CSV file
 
@@ -33,7 +35,10 @@ price and orders stay with one product. Only its texts are translated.
 
 - editions by language and format are variations of one product, each with its own price, SKU, ISBN, stock and file
 - the edition in the language of the page is preselected, and customers can buy several in one order
-- if you switch it on, a book lists all its editions with a quantity each and one button for all of them
+- if you switch it on, a book lists all its editions with a quantity each and one button for all of them.
+  In a narrow column the quantity moves below the name
+- simple products you already sell can be converted into books with editions under Products > Book editions. A dry run
+  shows first what would happen, and a product can be turned back as long as no edition was ordered
 - delivery time, manufacturer, responsible person and safety information for printed books
 
 It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
@@ -68,6 +73,15 @@ Do not use it together with Polylang for WooCommerce, which keeps a product per 
 For no language cookie, add `define( 'PLL_COOKIE', false );` to `wp-config.php`.
 
 Deleting the plugin keeps your translations, unless "Delete data" is ticked in its settings.
+
+## Roadmap
+
+Planned for later versions, without dates:
+
+- book data and series
+- a sales report, and a way for customers to ask for a language
+- a product feed and a two-language set
+- machine pre-translation as a first draft, switched off as installed
 
 ## Documentation
 
