@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.1.0
+Stable tag: 0.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,6 +17,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 **Translated storefront**
 
 * An address per language for products, categories, tags, brands and the shop, with a matching language switcher, hreflang, canonical addresses and sitemap entries.
+* A translated slug per language for products, categories, tags, brands and attribute values. Replaced addresses redirect.
 * Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language. Search engines are kept away from pages that are not translated.
 * Cart, checkout and account stay in the language of the page. Customer emails are in the language of the order.
 * All translations can be exported to one CSV file and imported again. A list shows which texts lack one.
@@ -56,7 +57,7 @@ Yes. The translated storefront works for all products. Leave the settings for bo
 
 = Can I turn existing products into books with editions? =
 
-Yes, with WP-CLI: `wp linguacart editions convert`. It shows what would happen until you add `--apply`, and `wp linguacart editions restore` turns a product back as long as no edition was ordered. Make a backup of the database first.
+Yes, under Products > Book editions, or with WP-CLI: `wp linguacart editions convert`. A dry run shows what would happen before anything changes, and a product can be turned back as long as no edition was ordered. Make a backup of the database first.
 
 = Which addresses does Polylang have to use? =
 
@@ -76,7 +77,7 @@ They stay, unless you tick "Delete data" under WooCommerce > Settings > Products
 
 = What are the known limits? =
 
-Addresses use the same product name in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
+Address bases such as /product/ are the same in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
 
 == Screenshots ==
 
@@ -88,6 +89,11 @@ Addresses use the same product name in all languages, and values of attributes t
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.2.0 =
+* A translated slug per language for products, categories, tags, brands and attribute values. Replaced addresses redirect.
+* Convert simple products into books with editions and back under Products > Book editions, with a dry run first.
+* Payment method names of further plugins can be translated, and the list of editions fits narrow columns.
 
 = 0.1.0 =
 * First release: translated storefront, checkout and emails in the language of the customer, book editions by language and format, printed editions, import and export of translations.

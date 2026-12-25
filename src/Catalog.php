@@ -45,7 +45,8 @@ final class Catalog {
 
 	/** @return string[] Languages in which customers see the default language. */
 	public function missing( array $entry ): array {
-		return '' === trim( $entry['original'] ) ? array() : array_keys( $entry['translations'], '', true );
+		// An address of its own is optional.
+		return 'slug' === $entry['field'] || '' === trim( $entry['original'] ) ? array() : array_keys( $entry['translations'], '', true );
 	}
 
 	/** One text, or null where the shop has no such object or field. */
@@ -169,6 +170,7 @@ final class Catalog {
 		}
 		$fields = array(
 			'title' => array( 'text', $post->post_title ),
+			'slug'  => array( 'slug', urldecode( $post->post_name ) ),
 			'short' => array( 'html', $post->post_excerpt ),
 			'long'  => array( 'html', $post->post_content ),
 		);
@@ -220,7 +222,7 @@ final class Catalog {
 		}
 		$entries = array();
 		// WordPress stores "&" in names as an entity, translations are stored as entered.
-		foreach ( array( 'name' => array( 'text', wp_specialchars_decode( $term->name, ENT_QUOTES ) ), 'description' => array( 'html', $term->description ) ) as $field => list( $kind, $original ) ) {
+		foreach ( array( 'name' => array( 'text', wp_specialchars_decode( $term->name, ENT_QUOTES ) ), 'slug' => array( 'slug', urldecode( $term->slug ) ), 'description' => array( 'html', $term->description ) ) as $field => list( $kind, $original ) ) {
 			$entries[] = $this->entry( 'term', $id, $field, $term->taxonomy . ': ' . $term->slug, $kind, $original, static fn( $language ) => Translations::term( $id, $field, $language ) );
 		}
 		return $entries;

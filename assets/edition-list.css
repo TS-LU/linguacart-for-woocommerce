@@ -1,10 +1,12 @@
 /* The list of editions. Colors and fonts are those of the theme. */
 .linguacart-edition-list fieldset { border: 0; margin: 0 0 1em; padding: 0; min-width: 0; }
 .linguacart-edition-list ul { list-style: none; margin: 0; padding: 0; }
-.linguacart-edition-list li.linguacart-edition { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25em 1em; align-items: center; margin: 0; padding: 0.75em 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
-.linguacart-edition-list .linguacart-edition-name { grid-column: 1; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.linguacart-edition-list .linguacart-edition-info { grid-column: 1; }
+.linguacart-edition-list li.linguacart-edition { display: flex; flex-wrap: wrap; gap: 0.5em 1em; align-items: center; margin: 0; padding: 0.75em 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
+/* The quantity moves below the text where the column is too narrow for both. */
+.linguacart-edition-list .linguacart-edition-text { flex: 1 1 8em; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+.linguacart-edition-list .linguacart-edition-name { display: block; margin: 0; font-weight: 700; }
+.linguacart-edition-list .linguacart-word { white-space: nowrap; }
 .linguacart-edition-list .linguacart-edition-info p { margin: 0; }
-.linguacart-edition-list div.quantity { grid-column: 2; grid-row: 1 / span 2; margin: 0; float: none; }
+.linguacart-edition-list div.quantity { flex: 0 0 auto; margin: 0; float: none; }
 .linguacart-edition-list input.qty { width: 4.5em; min-height: 44px; }
 .linguacart-edition-list .single_add_to_cart_button { min-height: 44px; }

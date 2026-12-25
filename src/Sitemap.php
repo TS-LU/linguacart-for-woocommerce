@@ -34,7 +34,8 @@ final class Sitemap extends \WP_Sitemaps_Provider {
 	public function get_url_list( $page_num, $object_subtype = '' ) {
 		list( $language, $type, $core ) = $this->source( $object_subtype );
 		$entries                        = array();
-		$this->routing->default_address(
+		$this->routing->in_language(
+			$language,
 			function () use ( &$entries, $core, $page_num, $type, $language ): void {
 				$entries = $this->translated_only( $type, $language, static fn() => $core->get_url_list( $page_num, $type ) );
 			}

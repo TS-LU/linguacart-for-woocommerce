@@ -122,8 +122,8 @@ final class EditionsAdmin {
 			return;
 		}
 		echo '<div class="notice notice-error" id="linguacart-interrupted"><p>';
-		esc_html_e( 'LinguaCart: the conversion of these books, or their way back, is not complete. They cannot be bought until it is. Unless it is running right now, finish it with "wp linguacart editions convert" or "restore". Do not deactivate LinguaCart before: without it, these books can be sold at a wrong price or without their files.', 'linguacart-for-woocommerce' );
-		echo '</p><ul class="ul-disc">';
+		esc_html_e( 'LinguaCart: the conversion of these books, or their way back, is not complete. They cannot be bought until it is. Unless it is running right now, finish it under Products > Book editions or with "wp linguacart editions convert" or "restore". Do not deactivate LinguaCart before: without it, these books can be sold at a wrong price or without their files.', 'linguacart-for-woocommerce' );
+		echo ' <a href="' . esc_url( ConversionPage::url() ) . '">' . esc_html__( 'Book editions', 'linguacart-for-woocommerce' ) . '</a></p><ul class="ul-disc">';
 		foreach ( $books as $id ) {
 			printf( '<li><a href="%s">%s</a> (ID %d)</li>', esc_url( admin_url( "post.php?post=$id&action=edit" ) ), esc_html( (string) get_post_field( 'post_title', $id ) ), (int) $id );
 		}

@@ -12,7 +12,7 @@ None of these loses data. They are candidates for 1.x, in no order.
 
 **Content**
 
-- slugs are the same in all languages
+- address bases such as `/produkt/` and `/kategorie/` are the same in all languages
 - values of attributes that belong to one product are not translated. Use global attributes
 - the sitemap checks for every product whether it is translated, at each request. With 5000 products and long texts in
   three more languages the index takes about 1.5 seconds. Keeping the result would make it faster
@@ -38,5 +38,5 @@ None of these loses data. They are candidates for 1.x, in no order.
 - Polylang with subdomains, separate domains or a prefix for the default language, which is not supported
 - networks whose sites have subdomains or domains of their own, page cache plugins other than WP Super Cache, object caches other than
   Redis, shops without HPOS
-- Safari and Firefox. The checks run in Chromium, in phone, tablet and PC sizes
 - real payments and real email delivery
+- Safari and Firefox. The checks run in Chromium, in phone, tablet and PC sizes

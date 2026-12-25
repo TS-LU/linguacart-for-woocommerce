@@ -126,15 +126,17 @@ final class EditionList {
 					esc_attr( (string) $limits['step'] )
 				);
 			}
+			// A word with a hyphen, such as "E-Book", stays on one line.
+			$shown       = preg_replace( '/[^\s,]+-[^\s,]+/u', '<span class="linguacart-word">$0</span>', esc_html( $name ) );
 			$label       = $can_buy
 				/* translators: %s: name of an edition, for example "French, E-book" */
-				? '<label class="linguacart-edition-name" for="' . esc_attr( $field ) . '"><span class="screen-reader-text">' . esc_html__( 'Quantity:', 'linguacart-for-woocommerce' ) . ' </span>' . esc_html( $name ) . '</label>'
-				: '<span class="linguacart-edition-name">' . esc_html( $name ) . '</span>';
+				? '<label class="linguacart-edition-name" for="' . esc_attr( $field ) . '"><span class="screen-reader-text">' . esc_html__( 'Quantity:', 'linguacart-for-woocommerce' ) . ' </span>' . $shown . '</label>'
+				: '<span class="linguacart-edition-name">' . $shown . '</span>';
 			$description = (string) ( $data['variation_description'] ?? '' );
-			$rows       .= '<li class="linguacart-edition' . ( $can_buy ? '' : ' linguacart-unavailable' ) . '">' . $label
+			$rows       .= '<li class="linguacart-edition' . ( $can_buy ? '' : ' linguacart-unavailable' ) . '"><div class="linguacart-edition-text">' . $label
 				. '<div class="linguacart-edition-info" id="' . esc_attr( $field ) . '-info"><span class="price">' . wp_kses_post( ( $data['price_html'] ?? '' ) ? $data['price_html'] : $edition->get_price_html() ) . '</span>' . wp_kses_post( $info )
 				. ( '' === $description ? '' : '<div class="linguacart-edition-description">' . wp_kses_post( $description ) . '</div>' )
-				. '</div>' . $input . '</li>';
+				. '</div></div>' . $input . '</li>';
 		}
 		$this->enqueue_style();
 		$button = '';
@@ -203,7 +205,8 @@ final class EditionList {
 			),
 			$edition
 		);
-		$step = (float) ( $args['step'] ?? 1 );
+		// Read as a quantity: where those are whole numbers, a step below 1 would be none at all.
+		$step = (float) wc_stock_amount( $args['step'] ?? 1 );
 		$step = $step > 0 ? $step : 1;
 		$min  = max( $step, ceil( (float) ( $args['min_value'] ?? 1 ) / $step - 0.00001 ) * $step );
 		$max  = (float) ( $args['max_value'] ?? 0 );
@@ -350,7 +353,9 @@ final class EditionList {
 				wc_add_notice( esc_html( $problem ), 'error' );
 			}
 			wc_add_notice( esc_html__( 'Nothing was added to the cart.', 'linguacart-for-woocommerce' ), 'error' );
-			// The page is shown as usual, with the quantities as they were entered.
+			// The page is shown as usual, with the quantities as they were entered. Its editions are read again:
+			// filters of other plugins that ask which page it is could not answer that while the form was checked.
+			$this->data = array();
 			return;
 		}
 		$this->say_added( $product, $quantities, $editions );

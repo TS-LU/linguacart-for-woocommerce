@@ -13,10 +13,11 @@ cd tests/m0 && npm ci && npm run check        # terminal 2
 docker stop linguacart-m0
 ```
 
-`npm run check` runs `check.mjs` (checkout), `routing.mjs` (addresses), `search.mjs` (search), `themes.mjs` (a theme without WooCommerce support), `devices.mjs` (phone, tablet, PC),
-`content.mjs` (translations), `checkout.mjs` (purchases and emails), `emails.mjs` (every customer email in
+`npm run check` runs `check.mjs` (checkout), `routing.mjs` (addresses), `slugs.mjs` (translated slugs), `search.mjs` (search), `themes.mjs` (a theme without WooCommerce support), `devices.mjs` (phone, tablet, PC),
+`content.mjs` (translations), `checkout.mjs` (purchases and emails), `gateway-names.mjs` (payment methods of other plugins), `emails.mjs` (every customer email in
 every language), `paths.mjs` (the same email whatever sends it), `editions.mjs` (book editions), `editions-buy.mjs` (several
-editions in one order, with downloads), `editions-list.mjs` (the list of editions with quantities), `editions-csp.mjs` (editions under a Content-Security-Policy), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
+editions in one order, with downloads), `editions-list.mjs` (the list of editions with quantities), `editions-csp.mjs` (editions under a Content-Security-Policy), `conversion-page.mjs`, `conversion-rights.mjs` and
+`conversion-races.mjs` (conversion in the admin), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
 pre-orders and external products), `orders.mjs` (pickup locations, orders entered in the admin), `exchange.mjs` (import and export), `hardening.mjs` (texts, saved states and files
 that come in another way), `cached-texts.mjs` (object cache, mini cart, shipping names) and `cache.mjs` (page cache).
 They share one shop, so run them one after the other.

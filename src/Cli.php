@@ -69,11 +69,7 @@ final class Cli {
 			$ids,
 			isset( $options['apply'] ),
 			static fn( int $id ): string => Conversion::obstacle( $id, $attributes, $old_orders ),
-			static function ( int $id ) use ( $attributes ): string {
-				$orders = Conversion::orders( $id );
-				$old    = Conversion::old_orders( $id );
-				return ( Conversion::interrupted( $id ) ? 'was interrupted, starts again from what was saved: ' : '' ) . 'becomes variable, first edition ' . wp_json_encode( $attributes ) . ( $orders ? ", $orders order lines keep pointing to the product itself" : '' ) . ( $old ? ', these old orders cannot be paid any more: ' . implode( ', ', $old ) : '' );
-			},
+			static fn( int $id ): string => Conversion::plan( $id, $attributes ),
 			static fn( int $id ): string => 'converted, edition ' . Conversion::convert( $id, $attributes, $old_orders )
 		);
 	}
@@ -95,7 +91,7 @@ final class Cli {
 			$ids,
 			isset( $options['apply'] ),
 			array( Conversion::class, 'restore_obstacle' ),
-			static fn( int $id ): string => 'becomes simple again, deletes the editions ' . implode( ', ', Conversion::editions( $id ) ),
+			array( Conversion::class, 'restore_plan' ),
 			static function ( int $id ): string {
 				Conversion::restore( $id );
 				return 'simple again';

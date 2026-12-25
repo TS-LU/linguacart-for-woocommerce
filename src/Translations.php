@@ -16,14 +16,15 @@ final class Translations {
 
 	public static function register(): void {
 		foreach ( array( 'post', 'term' ) as $type ) {
-			add_filter( "add_{$type}_metadata", static fn( $done, $id, $key, $value, $unique ) => self::store_clean( $done, $key, $value, static fn( $clean ) => add_metadata( $type, $id, $key, $clean, $unique ) ), 10, 5 );
-			add_filter( "update_{$type}_metadata", static fn( $done, $id, $key, $value, $previous ) => self::store_clean( $done, $key, $value, static fn( $clean ) => update_metadata( $type, $id, $key, $clean, $previous ) ), 10, 5 );
+			add_filter( "add_{$type}_metadata", static fn( $done, $id, $key, $value, $unique ) => self::store_clean( $done, $type, (int) $id, $key, $value, static fn( $clean ) => add_metadata( $type, $id, $key, $clean, $unique ) ), 10, 5 );
+			add_filter( "update_{$type}_metadata", static fn( $done, $id, $key, $value, $previous ) => self::store_clean( $done, $type, (int) $id, $key, $value, static fn( $clean ) => update_metadata( $type, $id, $key, $clean, $previous ) ), 10, 5 );
 			add_filter(
 				"update_{$type}_metadata_by_mid",
 				static function ( $done, $meta_id, $value, $key ) use ( $type ) {
-					$row = $key ? null : get_metadata_by_mid( $type, $meta_id );
+					$row = get_metadata_by_mid( $type, $meta_id );
+					$id  = (int) ( $row->{"{$type}_id"} ?? 0 );
 					// The only one of the three that takes the value without slashes.
-					return self::store_clean( $done, $row ? $row->meta_key : $key, $value, static fn( $clean ) => update_metadata_by_mid( $type, $meta_id, wp_unslash( $clean ), $key ) );
+					return self::store_clean( $done, $type, $id, $key || ! $row ? $key : $row->meta_key, $value, static fn( $clean ) => update_metadata_by_mid( $type, $meta_id, wp_unslash( $clean ), $key ) );
 				},
 				10,
 				4
@@ -37,11 +38,15 @@ final class Translations {
 	 *
 	 * @param callable(string):mixed $store Writes the clean text, given with slashes.
 	 */
-	private static function store_clean( $done, $key, $value, callable $store ) {
+	private static function store_clean( $done, string $type, int $id, $key, $value, callable $store ) {
 		if ( null !== $done || ! str_starts_with( self::meta_key( $key ), '_linguacart_' ) || Conversion::BACKUP === self::meta_key( $key ) ) {
 			return $done;
 		}
 		$clean = is_scalar( $value ) ? self::clean( (string) $value, self::kind( self::meta_key( $key ) ) ) : '';
+		if ( str_starts_with( self::meta_key( $key ), '_linguacart_slug_' ) ) {
+			// Two products or terms never share an address.
+			$clean = Slugs::unique( $type, $id, substr( self::meta_key( $key ), strlen( '_linguacart_slug_' ) ), $clean );
+		}
 		// Clean text passes: the second call ends here.
 		return is_scalar( $value ) && (string) $value === $clean ? $done : $store( wp_slash( $clean ) );
 	}
@@ -75,6 +80,9 @@ final class Translations {
 		if ( str_starts_with( $key, '_linguacart_detail_' ) ) {
 			return 'lines';
 		}
+		if ( preg_match( '/^_linguacart_(slug|oldslug)_/', $key ) ) {
+			return 'slug';
+		}
 		return preg_match( '/^_linguacart_(short|long|description)_/', $key ) ? 'html' : 'text';
 	}
 
@@ -87,11 +95,13 @@ final class Translations {
 		return array_values( array_filter( array_merge( self::TAXONOMIES, wc_get_attribute_taxonomy_names() ), 'taxonomy_exists' ) );
 	}
 
-	/** Cleans a text that was entered or read from a file. The kind is text, html or lines. */
+	/** Cleans a text that was entered or read from a file. The kind is text, html, lines or slug. */
 	public static function clean( string $value, string $kind ): string {
 		return match ( $kind ) {
 			'html'  => trim( wp_kses_post( $value ) ),
 			'lines' => Details::clean( $value ),
+			// Keeps the encoded characters of other scripts, which sanitize_text_field() removes.
+			'slug'  => sanitize_title( $value ),
 			default => sanitize_text_field( $value ),
 		};
 	}

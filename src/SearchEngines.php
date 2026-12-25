@@ -109,10 +109,9 @@ final class SearchEngines {
 		if ( $this->hides_page() ) {
 			return array();
 		}
-		$address = $this->routing->queried_address();
 		foreach ( $this->provider->languages() as $language ) {
 			if ( ! $this->is_translated( $object[0], $object[1], $language ) ) {
-				$alternates = array_diff( $alternates, array( $this->provider->localize_url( $address, $language ) ) );
+				$alternates = array_diff( $alternates, array( $this->routing->queried_address( $language ) ) );
 			}
 		}
 		// A page without another language announces nothing.

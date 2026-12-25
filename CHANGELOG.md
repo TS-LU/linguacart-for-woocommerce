@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 (2026-12-25)
+
+A translated slug per language for products, categories, tags, brands and attribute values, entered in the field
+"Address" or imported with the other texts. Replaced addresses redirect. See [docs/addresses.md](docs/addresses.md).
+
+Products > Book editions converts simple products into books with editions and back, with a dry run first. The filter
+`linguacart_keeps_download_rights` lets a plugin that looks after downloads itself allow the conversion of a product
+with download rights.
+
+The name of a payment method can be translated also where its plugin stores it under a setting of its own. In a narrow
+column the quantity in the list of editions moves below the name, and words are no longer broken.
+
 ## 0.1.0 (2026-12-24)
 
 First release.

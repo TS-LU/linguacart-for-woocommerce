@@ -55,9 +55,9 @@ final class TextsPage {
 			$settings = (array) get_option( $gateway->get_option_key(), array() );
 			$name     = $gateway->get_method_title();
 			/* translators: %s: payment method */
-			$add( "gateway:$id:title", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: name', 'linguacart-for-woocommerce' ), $name ), $settings['title'] ?? '' );
+			$add( "gateway:$id:title", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: name', 'linguacart-for-woocommerce' ), $name ), ShopTexts::gateway_original( $gateway, 'title' ) );
 			/* translators: %s: payment method */
-			$add( "gateway:$id:description", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: description', 'linguacart-for-woocommerce' ), $name ), $settings['description'] ?? '', 'html' );
+			$add( "gateway:$id:description", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: description', 'linguacart-for-woocommerce' ), $name ), ShopTexts::gateway_original( $gateway, 'description' ), 'html' );
 			if ( isset( $gateway->form_fields['instructions'] ) ) {
 				/* translators: %s: payment method */
 				$add( "gateway:$id:instructions", __( 'Payment methods', 'linguacart-for-woocommerce' ), sprintf( __( '%s: instructions', 'linguacart-for-woocommerce' ), $name ), $settings['instructions'] ?? '', 'html' );

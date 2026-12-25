@@ -23,6 +23,9 @@ All cells are in quotes. An apostrophe is put before `=`, `+`, `-` and `@` at th
 after a comma, semicolon or tab, so that no spreadsheet runs a part of it as a formula. An import takes these
 apostrophes off again. The columns of LinguaCart in the product CSV of WooCommerce are treated the same way.
 
+The field `slug` is the translated slug of a product or term, see [addresses.md](addresses.md#translated-slugs). It is
+optional and not listed as missing. An import cleans it and adds a number where another one has it.
+
 Images are in it if a product, an edition, a category or a brand uses them, others once they have a translation.
 
 Not in the file: the terms and privacy page per language, which are pages and no texts.

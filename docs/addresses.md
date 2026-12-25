@@ -5,11 +5,26 @@ page cache can store every address on its own.
 
 | Page | Default language | Other language |
 | --- | --- | --- |
-| Product | `/produkt/book/` | `/en/produkt/book/` |
+| Product | `/produkt/buch/` | `/en/produkt/book/` |
 | Shop | `/shop/` | `/en/shop/` |
-| Category, tag, brand, attribute archive | `/kategorie/novels/` | `/en/kategorie/novels/` |
+| Category, tag, brand, attribute archive | `/kategorie/romane/` | `/en/kategorie/novels/` |
 
-Slugs are the same in every language. The default language has no prefix.
+The default language has no prefix.
+
+## Translated slugs
+
+Products, categories, tags, brands and attribute values have a field **Address** per language. It takes the part of the
+address that names them, the slug. Without an entry the slug of the default language stays.
+
+- What is entered is cleaned like a slug of WordPress. Other scripts are stored in their encoded form.
+- No two products, and no two terms of one taxonomy, answer to the same slug in one language. A number is added where
+  needed, also when a new product or term would get a slug that another one uses as a translation.
+- The address the product had before redirects for good (301): the slug of the default language, a former or removed
+  translation, and the slug of another language. The query of the request is kept.
+- Parent categories and the category in a product address (`%product_cat%`) are translated too.
+- A copy of a product gets no translated slugs.
+
+The address bases (`/produkt/`, `/kategorie/`) are the same in all languages.
 
 ## What follows the language
 
@@ -120,6 +135,6 @@ Settings > Permalinks wins.
 
 ## Not yet
 
-- translated slugs
+- translated address bases
 
 All limits: [later.md](later.md).

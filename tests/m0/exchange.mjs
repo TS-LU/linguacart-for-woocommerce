@@ -74,7 +74,7 @@ check( 'export: details of printed books keep their lines', row( 'product', book
 check( 'export: images, categories, brands, values and names of attributes, shop texts', [ [ 'image', 'alt', 'Cover of the test book' ], [ 'term', 'name', 'Test novels' ], [ 'term', 'name', 'Test brand' ], [ 'term', 'name', 'Hardcover' ], [ 'attribute', 'label', 'Binding' ] ].every( ( [ type, field, en ] ) => all.some( ( r ) => r.type === type && r.field === field && r.en === en ) ) && all.some( ( r ) => r.type === 'shop' && r.field === 'checkout_privacy' ) );
 check( 'export: each text once', new Set( all.map( ( r ) => [ r.type, r.id, r.field ].join() ) ).size === all.length );
 const open = parse( wp( 'linguacart', 'translations', 'export', '--missing' ) );
-check( 'export --missing: only texts that lack a language', open.length > 0 && open.length < all.length + 1 && open.every( ( r ) => r.original && [ r.en, r.fr, r.it ].includes( '' ) ) && open.length === all.filter( ( r ) => r.original.trim() && [ r.en, r.fr, r.it ].includes( '' ) ).length, `${ open.length } of ${ all.length }` );
+check( 'export --missing: only texts that lack a language', open.length > 0 && open.length < all.length + 1 && open.every( ( r ) => r.original && [ r.en, r.fr, r.it ].includes( '' ) ) && open.length === all.filter( ( r ) => r.field !== 'slug' && r.original.trim() && [ r.en, r.fr, r.it ].includes( '' ) ).length, `${ open.length } of ${ all.length }` );
 
 const [ start, untouched ] = [ translations(), originals() ];
 const same = load( exported, '--apply' );

@@ -250,16 +250,17 @@ final class Emails {
 		if ( ! $order instanceof \WC_Order || ! $this->mailed_order( $order->get_id() ) ) {
 			return $title;
 		}
-		$id       = $order->get_payment_method();
+		$id      = $order->get_payment_method();
+		$gateway = WC()->payment_gateways()->payment_gateways()[ $id ] ?? null;
+		// The settings stay readable for a method whose plugin has been switched off.
 		$settings = (array) get_option( "woocommerce_{$id}_settings", array() );
-		$original = (string) ( $settings['title'] ?? '' );
+		$original = $gateway ? ShopTexts::gateway_original( $gateway, 'title' ) : (string) ( $settings['title'] ?? '' );
 		// The name of the default language counts too: the order may have been paid on such a page.
 		return $this->retranslate(
 			(string) $title,
 			"gateway:$id:title",
 			$original,
-			function () use ( $id ): string {
-				$gateway = WC()->payment_gateways()->payment_gateways()[ $id ] ?? null;
+			function () use ( $gateway ): string {
 				if ( ! $gateway ) {
 					return '';
 				}

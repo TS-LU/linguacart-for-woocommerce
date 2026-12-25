@@ -122,6 +122,18 @@ final class ShopTexts {
 		return $this->find_attribute( parse_blocks( (string) get_post_field( 'post_content', $page ) ), $block, $attribute );
 	}
 
+	/**
+	 * Name or description of a payment method in the default language. Not every plugin stores them
+	 * under these keys. Where the gateway has no such setting, what it shows itself is the original.
+	 */
+	public static function gateway_original( \WC_Payment_Gateway $gateway, string $field ): string {
+		if ( isset( $gateway->form_fields[ $field ] ) ) {
+			$settings = (array) get_option( $gateway->get_option_key(), array() );
+			return (string) ( $settings[ $field ] ?? '' );
+		}
+		return (string) $gateway->$field;
+	}
+
 	public function gateway_title( $title, $id = '' ) {
 		return $this->get( "gateway:$id:title", (string) $title );
 	}

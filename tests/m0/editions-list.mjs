@@ -182,15 +182,22 @@ try {
 
 	// Texts another plugin adds for WooCommerce's variation form, a pre-order hint for example.
 	const texts = '/var/www/html/wp-content/mu-plugins/linguacart-test-texts.php';
+	const paged = '/var/www/html/wp-content/mu-plugins/linguacart-test-texts-paged.php';
 	mu( texts, `<?php add_filter( 'woocommerce_available_variation', static function ( $d ) { $d['variation_description'] .= '<p class="test-hint">Added hint <strong>bold</strong></p><script>window.bad=1</script>'; $d['availability_html'] .= '<p class="test-availability">Added availability</p>'; return $d; } );` );
 	try {
 		page = await open( 'en', 'listenbuch' );
 		const html = await page.locator( '.linguacart-edition-list' ).innerHTML();
 		check( 'other plugins: their description and availability texts show', await page.locator( '.linguacart-edition-list .test-hint strong' ).count() === 4 && await page.locator( '.linguacart-edition-list .test-availability' ).count() === 4, html );
 		check( 'other plugins: scripts in those texts are taken out', ! html.includes( '<script' ) );
+		// Some ask which page it is, which nobody knows yet while a sent form is checked.
+		// A file of its own: PHP looks at a changed file only every two seconds.
+		shell( [ 'rm', texts ] );
+		mu( paged, `<?php add_filter( 'woocommerce_available_variation', static function ( $d ) { if ( is_product() ) { $d['variation_description'] .= '<p class="test-hint">Added hint</p>'; } return $d; } );` );
+		const refused = await ( await page.context().request.post( `${ base }/en/produkt/listenbuch/`, { form: { linguacart_add_editions: String( list.id ), [ `linguacart_quantity[${ once[ 'fr e-book' ] }]` ]: '1' } } ) ).text();
+		check( 'other plugins: their texts are there after a refused form', refused.includes( 'no longer available' ) && refused.split( 'class="test-hint"' ).length === 5, String( refused.split( 'class="test-hint"' ).length - 1 ) );
 		await page.context().close();
 	} finally {
-		shell( [ 'rm', texts ] );
+		shell( [ 'rm', '-f', texts, paged ] );
 	}
 
 	page = await open( 'fr', 'einzelbuch' );
@@ -223,7 +230,9 @@ try {
 	}
 
 	// A minimum between two steps: the preselected quantity has to pass the browser's own check.
-	mu( limits, `<?php add_filter( 'woocommerce_quantity_input_args', static fn( $a ) => array_merge( $a, array( 'min_value' => 3, 'step' => 2 ) ) );` );
+	// A file of its own: PHP looks at a changed file only every two seconds.
+	const steps = '/var/www/html/wp-content/mu-plugins/linguacart-test-steps.php';
+	mu( steps, `<?php add_filter( 'woocommerce_quantity_input_args', static fn( $a ) => array_merge( $a, array( 'min_value' => 3, 'step' => 2 ) ) );` );
 	try {
 		page = await open( 'en', 'listenbuch' );
 		check( 'steps: the browser accepts the preselected quantity', await field( page, list[ 'en e-book' ] ).inputValue() === '4' && await page.locator( '.linguacart-edition-list' ).evaluate( ( form ) => form.checkValidity() ) );
@@ -236,7 +245,19 @@ try {
 		check( 'steps: a multiple of the step is added', same( await cart( page ), { [ list[ 'en e-book' ] ]: 6 } ), JSON.stringify( await cart( page ) ) );
 		await page.context().close();
 	} finally {
-		shell( [ 'rm', limits ] );
+		shell( [ 'rm', steps ] );
+	}
+
+	// A step that whole quantities cannot have counts as 1.
+	const fraction = '/var/www/html/wp-content/mu-plugins/linguacart-test-fraction.php';
+	mu( fraction, `<?php add_filter( 'woocommerce_quantity_input_args', static fn( $a ) => array_merge( $a, array( 'step' => 0.5 ) ) );` );
+	try {
+		page = await open( 'en', 'listenbuch' );
+		await submit( page );
+		check( 'steps: a step below 1 counts as 1', ( await cart( page ) )[ list[ 'en e-book' ] ] === 1, JSON.stringify( await cart( page ) ) );
+		await page.context().close();
+	} finally {
+		shell( [ 'rm', fraction ] );
 	}
 
 	// The newer block "Add to cart with options".
@@ -248,6 +269,33 @@ try {
 	check( 'options block: the list in place of the selectors', await page.locator( '.linguacart-edition-list' ).count() === 1 && await page.locator( 'input[name="attribute_pa_book-language"]' ).count() === 0 );
 	await submit( page );
 	check( 'options block: the list adds to the cart', ( await cart( page ) )[ list[ 'en e-book' ] ] === 1, JSON.stringify( await cart( page ) ) );
+	await page.context().close();
+
+	// A narrow column, as beside a large cover: the quantity goes below the text, and no word is broken.
+	page = await open( 'de', 'listenbuch', 'pc' );
+	const narrow = await page.evaluate( () => {
+		document.querySelector( '.linguacart-edition-list' ).style.width = '154px';
+		return [ ...document.querySelectorAll( '.linguacart-edition-list li' ) ].filter( ( row ) => row.querySelector( 'input.qty' ) ).map( ( row ) => {
+			const broken = [];
+			const walker = document.createTreeWalker( row.querySelector( '.linguacart-edition-name' ), NodeFilter.SHOW_TEXT );
+			for ( let text = walker.nextNode(); text; text = walker.nextNode() ) {
+				if ( text.parentElement.classList.contains( 'screen-reader-text' ) ) {
+					continue;
+				}
+				for ( const word of text.textContent.matchAll( /[^\s,]+/g ) ) {
+					const range = document.createRange();
+					range.setStart( text, word.index );
+					range.setEnd( text, word.index + word[ 0 ].length );
+					if ( range.getClientRects().length > 1 ) {
+						broken.push( word[ 0 ] );
+					}
+				}
+			}
+			const quantity = row.querySelector( 'div.quantity' ).getBoundingClientRect();
+			return { broken, below: quantity.top >= row.querySelector( '.linguacart-edition-text' ).getBoundingClientRect().bottom };
+		} );
+	} );
+	check( 'narrow column: quantity below the name, no word broken', narrow.length > 0 && narrow.every( ( row ) => row.below && ! row.broken.length ), JSON.stringify( narrow ) );
 	await page.context().close();
 
 	const theme = wp( 'theme', 'list', '--status=active', '--field=name' ).trim();

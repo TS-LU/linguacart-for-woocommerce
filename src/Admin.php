@@ -60,6 +60,8 @@ final class Admin {
 		foreach ( $this->targets() as $language => $label ) {
 			echo '<div class="options_group"><p><strong>' . esc_html( $label ) . '</strong></p>';
 			$this->paragraph( "linguacart[title][$language]", __( 'Name', 'linguacart-for-woocommerce' ), Translations::post( $id, 'title', $language ) );
+			// Shown readable, stored encoded.
+			$this->paragraph( "linguacart[slug][$language]", __( 'Address', 'linguacart-for-woocommerce' ), urldecode( Translations::post( $id, 'slug', $language ) ), 0, urldecode( $product_object->get_slug() ) );
 			$this->paragraph( "linguacart[short][$language]", __( 'Short description', 'linguacart-for-woocommerce' ), Translations::post( $id, 'short', $language ), 3 );
 			$this->paragraph( "linguacart[long][$language]", __( 'Description', 'linguacart-for-woocommerce' ), Translations::post( $id, 'long', $language ), 8 );
 			foreach ( $product_object->get_attributes() as $attribute ) {
@@ -102,6 +104,9 @@ final class Admin {
 					Translations::save_post( $id, $field, $language, $this->clean( $values[ $field ][ $language ], 'title' !== $field ) );
 				}
 			}
+			if ( isset( $values['slug'][ $language ] ) && is_string( $values['slug'][ $language ] ) ) {
+				Translations::save_post( $id, 'slug', $language, Translations::clean( $values['slug'][ $language ], 'slug' ) );
+			}
 			foreach ( $product->get_attributes() as $attribute ) {
 				if ( ! $attribute instanceof \WC_Product_Attribute ) {
 					continue;
@@ -131,6 +136,8 @@ final class Admin {
 			/* translators: %s: language name */
 			$this->row( "linguacart[name][$language]", sprintf( __( 'Name (%s)', 'linguacart-for-woocommerce' ), $label ), Translations::term( $term->term_id, 'name', $language ) );
 			/* translators: %s: language name */
+			$this->row( "linguacart[slug][$language]", sprintf( __( 'Address (%s)', 'linguacart-for-woocommerce' ), $label ), urldecode( Translations::term( $term->term_id, 'slug', $language ) ) );
+			/* translators: %s: language name */
 			$this->row( "linguacart[description][$language]", sprintf( __( 'Description (%s)', 'linguacart-for-woocommerce' ), $label ), Translations::term( $term->term_id, 'description', $language ), 4 );
 		}
 		echo '<tr hidden><td>';
@@ -148,6 +155,9 @@ final class Admin {
 				if ( isset( $values[ $field ][ $language ] ) ) {
 					Translations::save_term( $term_id, $field, $language, $this->clean( $values[ $field ][ $language ], 'description' === $field ) );
 				}
+			}
+			if ( isset( $values['slug'][ $language ] ) && is_string( $values['slug'][ $language ] ) ) {
+				Translations::save_term( $term_id, 'slug', $language, Translations::clean( $values['slug'][ $language ], 'slug' ) );
 			}
 		}
 	}

@@ -89,6 +89,14 @@ attribute values to the product name where WooCommerce leaves them out.
 
 ## Converting existing books
 
+Under **Products > Book editions** (right "manage WooCommerce"): tick the products, choose the language of the
+existing books and the format, and run the **dry run**. It changes nothing and says for every product what would
+happen or why it is blocked. Confirm that there is a backup of the database, then **Convert now** changes the
+products that can be changed, one request each, so no time limit is reached. Keep the page open until it says it has
+finished. The tab **Turn back into simple products** is the way back.
+
+The same on the command line:
+
 ```sh
 wp linguacart editions convert 12 34 --language=de --attributes=pa_format=e-book          # shows what would happen
 wp linguacart editions convert 12 34 --language=de --attributes=pa_format=e-book --apply
@@ -116,7 +124,9 @@ tax class stays on the product, editions inherit it.
   until then.
 - LinguaCart itself keeps an interrupted book from being bought. Finish `convert` or `restore` before you
   deactivate the plugin, otherwise the book can be sold at a wrong price or without its files.
-- A product with download rights of customers is refused: they belong to the product that was bought.
+- A product with download rights of customers is refused: they belong to the product that was bought. A plugin that
+  looks after these downloads itself can allow it, see below.
+- A product that another request is converting or turning back at this moment is refused.
 - A product in an order that waits for its payment (pending, on hold) is refused, however old the order is: files and
   stock belong to the product that was ordered. Wait for the payment or cancel the order.
 - A book with a file in a failed or cancelled order is refused for 30 days after the last change of the order. A
@@ -143,6 +153,11 @@ linguacart_edition_language( $variation );                                 // fo
   is converted, and back
 - actions `linguacart_converted_to_editions` ( `$product_id`, `$edition_id` ) and
   `linguacart_restored_from_editions` ( `$product_id` )
+- filter `linguacart_keeps_download_rights` ( `false`, `$product_id` ): return `true` to convert a product although
+  customers have download rights for it, because your plugin keeps their downloads working. Only `true` counts, and
+  every other reason to refuse remains, unpaid orders and unreleased files included. WooCommerce would copy the rights
+  of earlier buyers to the edition if the product still offered its file; for converted products LinguaCart leaves this
+  step out, so your plugin stays the only one to look after them
 
 ## Storage
 
@@ -160,6 +175,12 @@ and PC sizes with a block theme, Storefront and a theme without WooCommerce supp
 the classic one, and gets the right file for each edition by email and on the confirmation. `tests/m0/editions-list.mjs`: the list, with several quantities, limits and stock, in four languages, without
 JavaScript, in a block theme, Storefront and the block "Add to cart with options". The selector of the
 block "Add to cart with options" is checked for preselection and notice, not for a purchase.
+
+`tests/m0/conversion-page.mjs`: the page in the admin, its rights and nonce, the dry run, conversion and way back,
+a product that is being changed by another request, the filter for download rights and both events.
+`tests/m0/conversion-rights.mjs`: earlier buyers of a converted product keep exactly one right, with and without an
+expiry, after WooCommerce's scheduled actions, on both ways of converting. `tests/m0/conversion-races.mjs`: a
+second request that has read the book while the first one was changing it does nothing.
 
 ## Not yet
 

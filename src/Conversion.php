@@ -2,6 +2,7 @@
 
 namespace LinguaCart;
 
+use Automattic\WooCommerce\Internal\DownloadPermissionsAdjuster;
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 
 defined( 'ABSPATH' ) || exit;
@@ -81,6 +82,50 @@ final class Conversion {
 		// An order that needs no payment counts as paid. So one that is refused must not get that far.
 		add_action( 'woocommerce_checkout_order_processed', static fn( $id = 0, $posted = array(), $order = null ) => self::refuse( $order ?? $id ), 1, 3 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', static fn( $order = null ) => self::refuse( $order, true ), 1 );
+		// Around WooCommerce's own step, at priority 10.
+		add_action( 'adjust_download_permissions', array( self::class, 'keep_rights' ), 9 );
+		add_action( 'adjust_download_permissions', array( self::class, 'copy_rights_again' ), 11 );
+	}
+
+	/** Whether WooCommerce's step is taken off the hook for the product at hand. */
+	private static bool $held = false;
+
+	/**
+	 * Where a product still offers its file after it became variable, WooCommerce copies the download
+	 * rights of its buyers to the edition with the same file, in a scheduled action. For a product
+	 * converted here that is wrong: whoever has such a right is looked after by the plugin that allowed
+	 * the conversion, a second right would show the book twice, and the edition would count as ordered.
+	 * So the step is left out for these products. Who buys an edition gets the right with the order.
+	 */
+	public static function keep_rights( $product_id = 0 ): void {
+		if ( self::holds_editions( (int) $product_id ) && class_exists( DownloadPermissionsAdjuster::class ) ) {
+			self::$held = remove_action( 'adjust_download_permissions', self::adjuster() );
+		}
+	}
+
+	/**
+	 * Whether a conversion of this class still stands. A saved state can be left over where somebody made
+	 * the product simple by hand, which deletes the edition: WooCommerce's step is needed again then.
+	 */
+	private static function holds_editions( int $product_id ): bool {
+		$backup = self::backup( $product_id );
+		if ( ! $backup || empty( $backup['complete'] ) ) {
+			return (bool) $backup;
+		}
+		$edition = get_post( (int) $backup['edition'] );
+		return $edition && (int) $edition->post_parent === $product_id && 'trash' !== $edition->post_status;
+	}
+
+	/** Puts the step back for the next product. */
+	public static function copy_rights_again(): void {
+		if ( self::$held ) {
+			self::$held = false;
+			add_action( 'adjust_download_permissions', self::adjuster() );
+		}
+	}
+
+	private static function adjuster(): array {
+		return array( wc_get_container()->get( DownloadPermissionsAdjuster::class ), 'adjust_download_permissions' );
 	}
 
 	/** The saved state decides on prices, files and whether a book is sold, so only a conversion writes it. */
@@ -202,7 +247,7 @@ final class Conversion {
 				return $reason;
 			}
 		} elseif ( self::backup( $product_id ) ) {
-			return 'it was converted before, turn it back with "wp linguacart editions restore" first';
+			return 'it was converted before, turn it back first, under Products > Book editions or with "wp linguacart editions restore"';
 		} elseif ( 'simple' !== $product->get_type() ) {
 			return 'not a simple product';
 		}
@@ -228,7 +273,59 @@ final class Conversion {
 			return $unpaid;
 		}
 		// Customers would lose their files: the rights belong to the product they bought.
-		return self::download_rights( $product_id ) ? 'customers have download rights for it' : '';
+		if ( ! self::download_rights( $product_id ) ) {
+			return '';
+		}
+		/**
+		 * Lets a plugin that looks after the downloads of customers itself allow the conversion of a
+		 * product they have download rights for. Only true allows it, and every other check remains.
+		 *
+		 * @param bool $keeps      Whether customers keep their downloads.
+		 * @param int  $product_id
+		 */
+		return true === apply_filters( 'linguacart_keeps_download_rights', false, $product_id ) ? '' : 'customers have download rights for it';
+	}
+
+	/**
+	 * What a conversion would do, for a dry run.
+	 *
+	 * @param array<string, string> $attributes Term slug per attribute taxonomy.
+	 */
+	public static function plan( int $product_id, array $attributes ): string {
+		$orders = self::orders( $product_id );
+		$old    = self::old_orders( $product_id );
+		return ( self::interrupted( $product_id ) ? 'was interrupted, starts again from what was saved: ' : '' ) . 'becomes variable, first edition ' . wp_json_encode( $attributes ) . ( $orders ? ", $orders order lines keep pointing to the product itself" : '' ) . ( $old ? ', these old orders cannot be paid any more: ' . implode( ', ', $old ) : '' );
+	}
+
+	/** What a way back would do, for a dry run. */
+	public static function restore_plan( int $product_id ): string {
+		return 'becomes simple again, deletes the editions ' . implode( ', ', self::editions( $product_id ) );
+	}
+
+	/**
+	 * Runs a change of a product unless another request is changing it: a second one would take it for
+	 * interrupted and undo what the first is writing. The database frees the lock of a request that dies.
+	 *
+	 * @throws \RuntimeException Where another request holds the lock.
+	 */
+	private static function locked( int $product_id, callable $change ) {
+		global $wpdb;
+		$name = 'linguacart_' . md5( DB_NAME . $wpdb->prefix . $product_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- a lock, not data.
+		$lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 0 )', $name ) );
+		// No answer means a database without such locks.
+		if ( '0' === (string) $lock ) {
+			throw new \RuntimeException( 'it is being changed by another request right now' );
+		}
+		try {
+			// This request may have read the product while another one was changing it, which now is done.
+			clean_post_cache( $product_id );
+			\WC_Cache_Helper::invalidate_cache_group( 'product_' . $product_id );
+			return $change();
+		} finally {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- as above.
+			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $name ) );
+		}
 	}
 
 	/**
@@ -240,6 +337,10 @@ final class Conversion {
 	 * @throws \RuntimeException Where it is not possible. The message says so if the product is not as before.
 	 */
 	public static function convert( int $product_id, array $attributes, bool $old_orders = false ): int {
+		return self::locked( $product_id, static fn(): int => self::convert_locked( $product_id, $attributes, $old_orders ) );
+	}
+
+	private static function convert_locked( int $product_id, array $attributes, bool $old_orders ): int {
 		$obstacle = self::obstacle( $product_id, $attributes, $old_orders );
 		if ( '' !== $obstacle ) {
 			throw new \RuntimeException( esc_html( $obstacle ) );
@@ -330,7 +431,7 @@ final class Conversion {
 			try {
 				self::put_back( $product_id );
 			} catch ( \Throwable $second ) {
-				$message .= '. It is not as before and cannot be bought until "wp linguacart editions restore" has worked: ' . $second->getMessage();
+				$message .= '. It is not as before and cannot be bought until it is turned back, under Products > Book editions or with "wp linguacart editions restore": ' . $second->getMessage();
 			}
 			throw new \RuntimeException( esc_html( $message ) );
 		}
@@ -359,6 +460,10 @@ final class Conversion {
 	 * @throws \Throwable What another plugin throws meanwhile. The way back can then be started again.
 	 */
 	public static function restore( int $product_id ): void {
+		self::locked( $product_id, static fn() => self::restore_locked( $product_id ) );
+	}
+
+	private static function restore_locked( int $product_id ): void {
 		$obstacle = self::restore_obstacle( $product_id );
 		if ( '' !== $obstacle ) {
 			throw new \RuntimeException( esc_html( $obstacle ) );
@@ -466,7 +571,7 @@ final class Conversion {
 				return "the files of order $id are not released yet, complete the order first";
 			}
 		}
-		return $old && ! $old_orders ? 'old orders with its file were never paid (' . implode( ', ', $old ) . '). Add --old-orders to convert it anyway, they cannot be paid afterwards' : '';
+		return $old && ! $old_orders ? 'old orders with its file were never paid (' . implode( ', ', $old ) . '). Allow old orders (--old-orders) to convert it anyway, they cannot be paid afterwards' : '';
 	}
 
 	private static function download_rights( int $id ): int {
