@@ -50,7 +50,7 @@ document.addEventListener( 'click', ( event ) => {
 	if ( ! button || 'true' === button.getAttribute( 'aria-disabled' ) ) {
 		return;
 	}
-	const state = bounds( button.parentElement );
+	const state = bounds( button.closest( '.linguacart-stepper' ) );
 	state.input.value = next( state, Number( button.dataset.direction ) );
 	// As if typed, for this script and for others.
 	state.input.dispatchEvent( new Event( 'input', { bubbles: true } ) );

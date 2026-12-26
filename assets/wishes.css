@@ -1,0 +1,5 @@
+/* The wish for a language. Colors and fonts are those of the theme. */
+.linguacart-wish { clear: both; margin: 1em 0; text-align: start; }
+.linguacart-wish summary { cursor: pointer; min-height: 44px; line-height: 44px; }
+.linguacart-wish select, .linguacart-wish button { min-height: 44px; max-width: 100%; }
+.linguacart-wish .linguacart-wish-note { font-size: 0.875em; margin: 0.5em 0 0; }

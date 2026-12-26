@@ -281,6 +281,21 @@ try {
 	const heights = await page.locator( '.linguacart-edition-list li:visible, .linguacart-more summary' ).evaluateAll( ( lines ) => lines.map( ( line ) => Math.round( line.getBoundingClientRect().height ) ) );
 	check( 'lines stay low in such a theme', heights.length === 2 && heights.every( ( height ) => height >= 44 && height <= 48 ), heights.join() );
 	await shot( page, 'edition-list compact' );
+	// A theme that puts the field into an element of its own, and marks the focus with a shadow only.
+	await page.goto( `${ base }/produkt/listenbuch/` );
+	await page.addStyleTag( { content: 'button:focus, button:focus-visible { outline: none; box-shadow: 0 0 0 3px red; }' } );
+	await field( page, own ).evaluate( ( input ) => {
+		const wrap = document.createElement( 'span' );
+		wrap.className = 'theme-wrap';
+		input.replaceWith( wrap );
+		wrap.append( input );
+		wrap.insertAdjacentHTML( 'beforeend', '<button type="button" class="plus">+</button>' );
+	} );
+	check( 'a field the theme wraps stays in sight, without that theme’s buttons', await field( page, own ).isVisible() && ! ( await page.locator( '.theme-wrap button.plus' ).isVisible() ) );
+	await field( page, own ).focus();
+	await page.keyboard.press( 'Tab' );
+	const ring = await step( own, 1 ).evaluate( ( button ) => [ button === document.activeElement, getComputedStyle( button ).outlineStyle, getComputedStyle( button ).outlineWidth ] );
+	check( 'the keyboard focus on a button can be seen', ring[ 0 ] && ring[ 1 ] === 'solid' && ring[ 2 ] === '2px', JSON.stringify( ring ) );
 	await roomy.close();
 
 	const bare = await browser.newContext( { ...devices.phone, javaScriptEnabled: false } );

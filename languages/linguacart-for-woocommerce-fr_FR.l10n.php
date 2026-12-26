@@ -44,5 +44,12 @@ return array(
 		'%s: there is no such edition.' => '%s : cette édition n’existe pas.',
 		'%s: there are several such editions, choose one on the page of the book.' => '%s : il existe plusieurs éditions de ce type, choisissez-en une sur la page du livre.',
 		'Not added: %s' => 'Non ajouté : %s',
+		'Thank you, your wish has been noted.' => 'Merci, votre souhait a été noté.',
+		'Your wish could not be noted just now. Please try again later.' => 'Votre souhait n’a pas pu être noté pour le moment. Veuillez réessayer plus tard.',
+		'Your language is missing?' => 'Votre langue manque ?',
+		'I would like this book in:' => 'J’aimerais ce livre en :',
+		'Choose a language' => 'Choisissez une langue',
+		'Send wish' => 'Envoyer le souhait',
+		'Only the number of wishes is stored, nothing about you.' => 'Seul le nombre de souhaits est enregistré, rien sur vous.',
 	),
 );

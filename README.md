@@ -43,6 +43,10 @@ price and orders stay with one product. Only its texts are translated.
 - series with volume numbers: the page of a book links the next and the other volumes, and one button puts the whole
   series into the cart in one edition
 - if you switch it on, book data for search engines (schema.org) with every edition
+- a report under WooCommerce > Book languages: what was sold in which book language and edition, and in which
+  language of the shop customers bought
+- if you switch it on, customers can wish for a language a book does not have yet. Only a number per book and language
+  is stored
 
 It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
 
@@ -81,7 +85,6 @@ Deleting the plugin keeps your translations, unless "Delete data" is ticked in i
 
 Planned for later versions, without dates:
 
-- a sales report, and a way for customers to ask for a language
 - a product feed and a two-language set
 - machine pre-translation as a first draft, switched off as installed
 
@@ -91,6 +94,7 @@ Planned for later versions, without dates:
 - [Translated content](docs/content.md)
 - [Cart, checkout, emails and account](docs/checkout.md)
 - [Book editions](docs/editions.md), [series and book data](docs/series.md) and [printed editions](docs/printed.md)
+- [Sales by language and wished languages](docs/languages.md)
 - [Import and export of translations](docs/import-export.md)
 - [Known limits](docs/later.md)
 - [Development and checks](docs/development.md)

@@ -77,6 +77,14 @@ final class EditionsAdmin {
 				'default' => 'no',
 			),
 			array(
+				'id'      => Wishes::OPTION,
+				'type'    => 'checkbox',
+				'title'   => __( 'Language wishes', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'On the page of a book, customers can wish for a language it does not have yet', 'linguacart-for-woocommerce' ),
+				'desc_tip' => __( 'The languages offered are the values of the book language attribute. Only a number per book and language is stored. See WooCommerce > Book languages.', 'linguacart-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
 				'id'   => self::SECTION,
 				'type' => 'sectionend',
 			),

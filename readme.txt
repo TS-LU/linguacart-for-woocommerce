@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.4.1
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,8 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 * If you switch it on, a book lists all its editions with a quantity each, and one button adds them to the cart.
 * Books can form a series with volume numbers. One button puts the whole series into the cart in one edition.
 * If you switch it on, book pages carry schema.org data with every edition.
+* A report shows what was sold in which book language and edition, and in which language of the shop customers bought.
+* If you switch it on, customers can wish for a language a book does not have yet. Only a number is stored, nothing about the customer.
 * Printed editions can show delivery time, manufacturer, responsible person and safety information, per shop, product or edition. Which of them your shop needs is for you to check.
 
 **What you need**
@@ -48,6 +50,14 @@ LinguaCart is an independent plugin. It is not affiliated with, endorsed or spon
 5. For book editions, open WooCommerce > Settings > Products > Book editions.
 
 == Frequently Asked Questions ==
+
+= Where is the sales report? =
+
+Under WooCommerce > Book languages. It counts paid orders of the days you choose, without tax, with refunds taken off.
+
+= What is stored when a customer wishes for a language? =
+
+One number per book and language. No name, address, IP address or cookie. One person can therefore count more than once, and a shop counts at most 100 wishes an hour.
 
 = Do I need Polylang Pro or Polylang for WooCommerce? =
 
@@ -91,6 +101,11 @@ Address bases such as /product/ are the same in all languages, and values of att
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.5.0 =
+* Sales report by book language, edition and shop language.
+* Customers can wish for a missing language, if switched on.
+* Fixes for themes that wrap the quantity field or mark the focus with a shadow.
 
 = 0.4.1 =
 * The list of editions has lower lines, and minus and plus buttons beside each quantity.

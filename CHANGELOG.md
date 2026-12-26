@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-26)
+
+WooCommerce > Book languages shows what was sold in which book language and edition, and in which language of the
+shop customers bought. Customers can wish for a language a book does not have yet, where that is switched on under
+WooCommerce > Settings > Products > Book editions; only a number per book and language is stored. See
+[docs/languages.md](docs/languages.md).
+
+In the list of editions, the quantity field no longer disappears where a theme puts it into an element of its own, and
+the minus and plus buttons show where the keyboard is also in themes that mark the focus with a shadow.
+
 ## 0.4.1 (2026-12-25)
 
 The lines of the list of editions are lower, also where a theme gives quantity fields a large box. Each quantity

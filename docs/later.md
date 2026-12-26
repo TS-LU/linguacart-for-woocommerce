@@ -26,6 +26,15 @@ None of these loses data. They are candidates for 1.x, in no order.
 - an order entered in the admin does not take over the language of the customer's account, it has to be chosen
 - order notes written during a checkout are in the customer's language
 
+**Report and wishes**
+
+- the report reads the orders each time it is opened, which takes a while for long times in a shop with very many
+  orders. It has no export. With an object cache that cannot empty its own memory only, a very long time can also use up
+  the PHP memory
+- products without a book language are not in the tables by book language
+- wishes are numbers without an address, so customers are not told when the language appears, and one person can count
+  more than once. A program can use up the 100 wishes of an hour
+
 **Editions**
 
 - the block "Add to cart with options" shows no delivery time next to the button. Tab, cart and checkout do
