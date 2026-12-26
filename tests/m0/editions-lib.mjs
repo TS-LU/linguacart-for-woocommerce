@@ -13,7 +13,7 @@ export const spoken = {
 };
 export const label = { de: 'Buchsprache', en: 'Book language', fr: 'Langue du livre', it: 'Lingua del libro' };
 export const notices = { de: 'Diesen Titel gibt es nicht', en: 'This title is not available', fr: 'Ce titre n’est pas disponible', it: 'Questo titolo non è disponibile' };
-export const choose = { de: 'Bitte wählen', en: 'Please choose', fr: 'Veuillez choisir', it: 'Scegli un’edizione' };
+export const choose = { de: 'Bitte wähle', en: 'Please choose', fr: 'Veuillez choisir', it: 'Scegli un’edizione' };
 export const devices = {
 	phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 },
 	tablet: { viewport: { width: 820, height: 1180 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },

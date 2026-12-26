@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.1 (2026-12-26)
+
+The wish for a missing language is a compact box in the style of the list of editions: a few flags while it is
+closed, one line per language with its flag and a box to tick, and an answer with a check mark that names the
+languages and that screen readers read out. It still needs no script.
+
+Several languages can be wished for at once. Each counts as one wish, also against the limit of an hour.
+
+The German texts for customers now address them as "du".
+
+Themes: the languages are checkboxes named `linguacart_wish_language[]` now instead of a select. A single value is
+still accepted, so that cached pages keep working.
+
 ## 0.5.0 (2026-12-26)
 
 WooCommerce > Book languages shows what was sold in which book language and edition, and in which language of the

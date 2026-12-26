@@ -21,6 +21,10 @@ final class Wishes {
 	/** A field no one sees. Programs that fill in every field give themselves away. */
 	private const TRAP     = 'linguacart_wish_website';
 	private const DONE     = 'linguacart_wished';
+	/** The terms that were counted, joined with a dash. */
+	private const NOTED    = 'linguacart_wishes';
+
+	public function __construct( private LanguageProvider $provider ) {}
 
 	public function register(): void {
 		add_action( 'before_delete_post', array( $this, 'forget_book' ) );
@@ -93,25 +97,33 @@ final class Wishes {
 		wp_enqueue_style( 'linguacart-wishes', plugins_url( 'assets/wishes.css', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' ), array(), (string) filemtime( dirname( __DIR__ ) . '/assets/wishes.css' ) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only selects what is shown.
 		$done = isset( $_GET[ self::DONE ] ) ? sanitize_key( wp_unslash( $_GET[ self::DONE ] ) ) : '';
-		echo '<div class="linguacart-wish" id="linguacart-wish">';
-		if ( '' !== $done ) {
-			echo '<p class="linguacart-wish-answer" role="status">' . esc_html(
-				'1' === $done
-					? __( 'Thank you, your wish has been noted.', 'linguacart-for-woocommerce' )
-					: __( 'Your wish could not be noted just now. Please try again later.', 'linguacart-for-woocommerce' )
-			) . '</p></div>';
+		// The answer ends in the ID of this box, so the browser scrolls here and, with the tabindex, reads it out.
+		if ( '' !== $done && 'none' !== $done ) {
+			echo '<div class="linguacart-wish" id="linguacart-wish" tabindex="-1">';
+			echo '<p class="linguacart-wish-answer' . ( '0' === $done ? ' linguacart-wish-failed' : '' ) . '" role="status">' . esc_html( $this->answer( $done, $missing ) ) . '</p></div>';
 			return;
 		}
-		$field = 'linguacart-wish-' . $product->get_id();
-		echo '<details><summary>' . esc_html__( 'Your language is missing?', 'linguacart-for-woocommerce' ) . '</summary>';
+		$flags = array();
+		foreach ( array_keys( $missing ) as $id ) {
+			$flags[ $id ] = $this->flag( (int) $id );
+		}
+		$unticked = 'none' === $done;
+		echo '<div class="linguacart-wish" id="linguacart-wish"' . ( $unticked ? ' tabindex="-1"' : '' ) . '>';
+		// A few flags in the closed box show what it is about. The names follow inside.
+		echo '<details' . ( $unticked ? ' open' : '' ) . '><summary><span class="linguacart-wish-title">' . esc_html__( 'Your language is missing?', 'linguacart-for-woocommerce' ) . '</span>';
+		echo '<span class="linguacart-wish-flags" aria-hidden="true">' . wp_kses_post( implode( '', array_slice( array_filter( $flags ), 0, 3 ) ) ) . '</span></summary>';
 		// No nonce, as for adding to the cart: pages can be cached.
 		echo '<form method="post" action="' . esc_url( $product->get_permalink() ) . '">';
-		echo '<label for="' . esc_attr( $field ) . '">' . esc_html__( 'I would like this book in:', 'linguacart-for-woocommerce' ) . '</label> ';
-		echo '<select id="' . esc_attr( $field ) . '" name="' . esc_attr( self::LANGUAGE ) . '" required><option value="">' . esc_html__( 'Choose a language', 'linguacart-for-woocommerce' ) . '</option>';
-		foreach ( $missing as $id => $name ) {
-			echo '<option value="' . (int) $id . '">' . esc_html( $name ) . '</option>';
+		if ( $unticked ) {
+			echo '<p class="linguacart-wish-hint" role="alert">' . esc_html__( 'Please tick at least one language.', 'linguacart-for-woocommerce' ) . '</p>';
 		}
-		echo '</select> <span hidden><input type="text" name="' . esc_attr( self::TRAP ) . '" value="" tabindex="-1" autocomplete="off" /></span>';
+		echo '<fieldset><legend>' . esc_html__( 'I would like this book in (more than one is fine):', 'linguacart-for-woocommerce' ) . '</legend><ul>';
+		foreach ( $missing as $id => $name ) {
+			echo '<li><label>' . ( '' === $flags[ $id ] ? '<span class="linguacart-flag" aria-hidden="true"></span>' : wp_kses_post( $flags[ $id ] ) )
+				. '<span class="linguacart-wish-name">' . esc_html( $name ) . '</span>'
+				. '<input type="checkbox" name="' . esc_attr( self::LANGUAGE ) . '[]" value="' . (int) $id . '" /></label></li>';
+		}
+		echo '</ul></fieldset><span hidden><input type="text" name="' . esc_attr( self::TRAP ) . '" value="" tabindex="-1" autocomplete="off" /></span>';
 		echo '<input type="hidden" name="' . esc_attr( self::BOOK ) . '" value="' . (int) $product->get_id() . '" />';
 		$class = function_exists( 'wc_wp_theme_get_element_class_name' ) ? (string) wc_wp_theme_get_element_class_name( 'button' ) : '';
 		echo '<button type="submit" class="button' . esc_attr( '' === $class ? '' : " $class" ) . '">' . esc_html__( 'Send wish', 'linguacart-for-woocommerce' ) . '</button>';
@@ -119,24 +131,70 @@ final class Wishes {
 		echo '</form></details></div>';
 	}
 
+	/** The flag of a value of the book language attribute. Its slug stands in where no language is set for it. */
+	/**
+	 * What became of the wish. Only languages the book misses are named, whatever the address says.
+	 *
+	 * @param array<int, string> $missing Name per term ID.
+	 */
+	private function answer( string $done, array $missing ): string {
+		if ( '0' === $done ) {
+			return __( 'Your wish could not be noted just now. Please try again later.', 'linguacart-for-woocommerce' );
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- only selects what is shown.
+		$ids   = isset( $_GET[ self::NOTED ] ) ? array_map( 'absint', explode( '-', sanitize_key( wp_unslash( $_GET[ self::NOTED ] ) ) ) ) : array();
+		$names = array_values( array_intersect_key( $missing, array_flip( $ids ) ) );
+		$text  = $names
+			/* translators: %s: one language or a list of them. */
+			? sprintf( __( 'Thank you, we have noted your wish for %s.', 'linguacart-for-woocommerce' ), wp_sprintf_l( '%l', $names ) )
+			: __( 'Thank you, your wish has been noted.', 'linguacart-for-woocommerce' );
+		return '2' === $done ? $text . ' ' . __( 'The other languages could not be noted just now. Please try again later.', 'linguacart-for-woocommerce' ) : $text;
+	}
+
+	private function flag( int $term_id ): string {
+		$term     = get_term( $term_id );
+		$language = Editions::term_language( $term_id );
+		if ( '' === $language ) {
+			$language = $term instanceof \WP_Term ? $term->slug : '';
+		}
+		return '' === $language ? '' : EditionList::flag_image( $language, $this->provider->locale( $language ) );
+	}
+
 	public function receive(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- see show(). A wish only raises a number.
-		if ( ! isset( $_POST[ self::BOOK ], $_POST[ self::LANGUAGE ] ) ) {
+		if ( ! isset( $_POST[ self::BOOK ] ) ) {
 			return;
 		}
-		$id   = absint( wp_unslash( $_POST[ self::BOOK ] ) );
-		$term = absint( wp_unslash( $_POST[ self::LANGUAGE ] ) );
+		$id = absint( wp_unslash( $_POST[ self::BOOK ] ) );
+		// One value too: pages cached before this version send it that way.
+		$sent = isset( $_POST[ self::LANGUAGE ] ) ? array_filter( (array) wp_unslash( $_POST[ self::LANGUAGE ] ), 'is_scalar' ) : array();
 		$trap = ! empty( $_POST[ self::TRAP ] );
 		// phpcs:enable
 		$product = $id ? wc_get_product( $id ) : null;
 		// Another website cannot send wishes through its visitors.
 		$site = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
-		if ( ! $product || 'publish' !== $product->get_status() || post_password_required( $id ) || 'cross-site' === $site || ! isset( self::missing( $product )[ $term ] ) ) {
+		if ( ! $product || 'publish' !== $product->get_status() || post_password_required( $id ) || 'cross-site' === $site ) {
 			return;
 		}
-		$noted = $trap || $this->count( $id, $term );
+		$missing = self::missing( $product );
+		if ( ! $missing ) {
+			return;
+		}
+		$query = array( self::DONE => 'none' );
+		if ( $sent ) {
+			// Each language once, and only those the book misses.
+			$terms = array_intersect( array_unique( array_map( 'absint', $sent ) ), array_keys( $missing ) );
+			if ( ! $terms ) {
+				return;
+			}
+			$noted = $trap ? $terms : array_filter( $terms, fn( $term ) => $this->count( $id, $term ) );
+			$query = array( self::DONE => $noted ? ( count( $noted ) === count( $terms ) ? '1' : '2' ) : '0' );
+			if ( $noted ) {
+				$query[ self::NOTED ] = implode( '-', $noted );
+			}
+		}
 		// Reloading the page must not send the wish again.
-		wp_safe_redirect( add_query_arg( self::DONE, $noted ? '1' : '0', $product->get_permalink() ) . '#linguacart-wish' );
+		wp_safe_redirect( add_query_arg( $query, $product->get_permalink() ) . '#linguacart-wish' );
 		exit;
 	}
 

@@ -19,12 +19,13 @@ stay apart.
 
 Off as installed, switched on under WooCommerce > Settings > Products > Book editions. The page of a book with editions
 then shows "Your language is missing?" below the form that adds to the cart, with the values of the book language attribute the book has
-no edition in. To offer a language that no book has yet, add it as a value under Products > Attributes.
+no edition in. Several can be ticked and sent at once. To offer a language that no book has yet, add it as a value under Products > Attributes.
 
 Stored is one number per book and language, as an option `linguacart_wish_<book>_<value>`. Nothing about the customer:
 no name, address, IP address or cookie. The price of that is that nobody can be told apart:
 
 - one person can wish more than once
+- each ticked language is one wish
 - a shop counts at most 100 wishes an hour of the clock, filter `linguacart_wishes_per_hour`
 - a hidden field and the browser header `Sec-Fetch-Site` keep out simple programs and other websites
 

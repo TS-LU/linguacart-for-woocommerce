@@ -265,12 +265,13 @@ final class EditionList {
 	/** A small flag before the name of the language, which says it. Nothing for a language without one. */
 	private function flag( \WC_Product_Variation $edition ): string {
 		$language = Editions::language_of( $edition );
-		if ( '' === $language ) {
-			return '';
-		}
-		$locale = $this->provider->locale( $language );
-		$code   = strtolower( (string) strtok( '' === $locale ? $language : $locale, '_-' ) );
-		$url    = preg_match( '/^[a-z]{2,3}$/', $code ) && is_file( dirname( __DIR__ ) . '/assets/flags/' . $code . '.svg' )
+		return '' === $language ? '' : self::flag_image( $language, $this->provider->locale( $language ) );
+	}
+
+	/** The picture for a language, also for the wish for one. The locale is empty for a language the shop does not have. */
+	public static function flag_image( string $language, string $locale ): string {
+		$code = strtolower( (string) strtok( '' === $locale ? $language : $locale, '_-' ) );
+		$url  = preg_match( '/^[a-z]{2,3}$/', $code ) && is_file( dirname( __DIR__ ) . '/assets/flags/' . $code . '.svg' )
 			? plugins_url( 'assets/flags/' . $code . '.svg', dirname( __DIR__ ) . '/linguacart-for-woocommerce.php' )
 			: '';
 		/**

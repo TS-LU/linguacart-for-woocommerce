@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -101,6 +101,11 @@ Address bases such as /product/ are the same in all languages, and values of att
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.5.1 =
+* The wish for a missing language is a compact box with a flag per language.
+* Several languages can be wished for at once.
+* The German texts for customers now say "du".
 
 = 0.5.0 =
 * Sales report by book language, edition and shop language.

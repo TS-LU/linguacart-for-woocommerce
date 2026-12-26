@@ -78,13 +78,20 @@ try {
 	const below = await page.evaluate( () => document.querySelector( 'form.cart' ).compareDocumentPosition( document.querySelector( '.linguacart-wish' ) ) === Node.DOCUMENT_POSITION_FOLLOWING );
 	check( 'after the form that adds to the cart', below );
 	await page.click( '.linguacart-wish summary' );
-	const offered = await page.locator( '.linguacart-wish option' ).evaluateAll( ( options ) => options.map( ( o ) => o.value ).filter( Boolean ).map( Number ).sort() );
+	const offered = await page.locator( '.linguacart-wish input[type=checkbox]' ).evaluateAll( ( inputs ) => inputs.map( ( o ) => o.value ).map( Number ).sort() );
 	check( 'the languages the book lacks are offered', JSON.stringify( offered ) === JSON.stringify( [ data.terms.fr, data.terms.it ].sort() ), JSON.stringify( offered ) );
 	const width = await page.evaluate( () => document.documentElement.scrollWidth );
 	check( 'the form fits a phone', width <= 390, String( width ) );
-	await page.selectOption( '.linguacart-wish select', String( data.terms.fr ) );
+	const choices = await page.locator( '.linguacart-wish label' ).evaluateAll( ( labels ) => labels.map( ( l ) => ( { height: l.getBoundingClientRect().height, flag: !! l.querySelector( 'img' ), name: l.innerText.trim() } ) ) );
+	check( 'each language with its flag and name, large enough to tap', choices.every( ( row ) => row.height >= 44 && row.flag && row.name ), JSON.stringify( choices ) );
+	await Promise.all( [ page.waitForURL( /linguacart_wished=none/ ), page.click( '.linguacart-wish button' ) ] );
+	check( 'without a choice: a hint, the list open, nothing counted', await page.locator( '.linguacart-wish [role=alert]' ).isVisible() && await page.locator( '.linguacart-wish input[type=checkbox]' ).first().isVisible() && Object.keys( wishes() ).length === 0 );
+	await page.goto( address );
+	await page.click( '.linguacart-wish summary' );
+	await page.check( `.linguacart-wish input[value="${ data.terms.fr }"]` );
 	await shot( page, 'wish form' );
 	await Promise.all( [ page.waitForURL( /linguacart_wished=1/ ), page.click( '.linguacart-wish button' ) ] );
+	check( 'the answer has the focus, for screen readers', await page.evaluate( () => document.activeElement.id ) === 'linguacart-wish' );
 	check( 'a wish is thanked for, without a script', ( await page.locator( '.linguacart-wish' ).innerText() ).includes( 'notiert' ) );
 	await page.reload();
 	check( 'and counted once, also after a reload', wishes()[ key( 'fr' ) ] === '1', JSON.stringify( wishes() ) );
@@ -98,6 +105,14 @@ try {
 	await post( { linguacart_wish_language: String( data.terms.it ), linguacart_wish_website: 'x' } );
 	await post( { linguacart_wish_language: String( data.terms.it ) }, { 'Sec-Fetch-Site': 'cross-site' } );
 	check( 'no count for a language the book has, an unknown one, a filled trap or another website', JSON.stringify( wishes() ) === JSON.stringify( { [ key( 'fr' ) ]: '2' } ), JSON.stringify( wishes() ) );
+	const many = ( ...values ) => context.request.post( address, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, data: new URLSearchParams( [ [ 'linguacart_wish_book', String( data.book ) ], ...values.map( ( v ) => [ 'linguacart_wish_language[]', String( v ) ] ) ] ).toString(), maxRedirects: 0 } );
+	const before = wishes();
+	const both = ( await many( data.terms.fr, data.terms.it, data.terms.it, data.terms.de, 999999 ) ).headers().location || '';
+	check( 'several at once: one each, doubles and unknown ones dropped', wishes()[ key( 'fr' ) ] === String( Number( before[ key( 'fr' ) ] ) + 1 ) && wishes()[ key( 'it' ) ] === '1' && Object.keys( wishes() ).length === 2, JSON.stringify( wishes() ) );
+	await page.goto( both );
+	const thanks = await page.locator( '.linguacart-wish' ).innerText();
+	check( 'the answer names the wished languages', /: .+ und .+\./.test( thanks ), thanks );
+	php( `global $wpdb; delete_option( '${ key( 'it' ) }' ); delete_option( '${ key( 'fr' ) }' ); add_option( '${ key( 'fr' ) }', '2', '', 'off' );` );
 	const limit = '/var/www/html/wp-content/mu-plugins/linguacart-test-wishes.php';
 	shell( [ 'sh', '-c', 'printf %s "$1" > "$2"', 'sh', `<?php add_filter( 'linguacart_wishes_per_hour', '__return_zero' );`, limit ] );
 	try {
@@ -105,6 +120,16 @@ try {
 		check( 'over the limit of an hour: not counted, and said', ( reply.headers().location || '' ).includes( 'linguacart_wished=0' ) && ! wishes()[ key( 'it' ) ] );
 	} finally {
 		shell( [ 'rm', limit ] );
+	}
+	// The limit counts each language: with room for one, one of two is counted and the answer says so.
+	php( `global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'linguacart\\_wishes\\_hour\\_%'" );` );
+	shell( [ 'sh', '-c', 'printf %s "$1" > "$2"', 'sh', `<?php add_filter( 'linguacart_wishes_per_hour', static fn() => 1 );`, limit ] );
+	try {
+		const half = ( await many( data.terms.fr, data.terms.it ) ).headers().location || '';
+		check( 'room for one of two: one counted, and said', half.includes( 'linguacart_wished=2' ) && Number( wishes()[ key( 'fr' ) ] ) + Number( wishes()[ key( 'it' ) ] || 0 ) === 3, `${ half } ${ JSON.stringify( wishes() ) }` );
+	} finally {
+		shell( [ 'rm', limit ] );
+		php( `global $wpdb; delete_option( '${ key( 'it' ) }' ); delete_option( '${ key( 'fr' ) }' ); add_option( '${ key( 'fr' ) }', '2', '', 'off' );` );
 	}
 	// Many at the same moment must not pass the limit of an hour together.
 	const hours = `global $wpdb; $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'linguacart\\_wishes\\_hour\\_%'" );`;

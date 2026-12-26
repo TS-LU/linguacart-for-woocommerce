@@ -1,5 +1,37 @@
-/* The wish for a language. Colors and fonts are those of the theme. */
-.linguacart-wish { clear: both; margin: 1em 0; text-align: start; }
-.linguacart-wish summary { cursor: pointer; min-height: 44px; line-height: 44px; }
-.linguacart-wish select, .linguacart-wish button { min-height: 44px; max-width: 100%; }
-.linguacart-wish .linguacart-wish-note { font-size: 0.875em; margin: 0.5em 0 0; }
+/* The wish for a language: a quiet box like the list of editions. Colors and fonts are those of the theme. */
+.linguacart-wish { clear: both; box-sizing: border-box; margin: 1em 0; border: 1px solid rgba(128, 128, 128, 0.35); border-radius: 0.6em; text-align: start; scroll-margin-top: 6em; }
+.linguacart-wish summary { position: relative; display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 0.3em 0.6em; box-sizing: border-box; min-height: 48px; margin: 0; padding: 0.35em 2.2em 0.35em 0.8em; line-height: 1.3; list-style: none; cursor: pointer; }
+.linguacart-wish summary::-webkit-details-marker { display: none; }
+.linguacart-wish summary::marker { content: ""; }
+/* In a narrow column the flags move below the question instead of breaking it apart. */
+.linguacart-wish .linguacart-wish-title { flex: 1 0 auto; max-width: 100%; font-weight: 700; }
+.linguacart-wish .linguacart-wish-flags { display: flex; flex: 0 0 auto; gap: 4px; }
+.linguacart-wish summary::after { content: ""; position: absolute; inset-inline-end: 0.95em; top: 50%; width: 0.4em; height: 0.4em; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); }
+.linguacart-wish details[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+.linguacart-wish details[open] .linguacart-wish-flags { display: none; }
+.linguacart-wish summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 0.6em; }
+.linguacart-wish form { margin: 0; padding: 0 0.8em 0.8em; }
+.linguacart-wish fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.linguacart-wish legend { margin: 0; padding: 0 0 0.25em; }
+.linguacart-wish ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12em), 1fr)); column-gap: 1em; list-style: none; margin: 0; padding: 0; }
+.linguacart-wish fieldset ul > li { margin: 0; padding: 0; border-bottom: 1px solid rgba(128, 128, 128, 0.35); }
+.linguacart-wish label { display: flex; align-items: center; gap: 0.5em; box-sizing: border-box; min-height: 44px; margin: 0; padding: 2px 0.35em; cursor: pointer; }
+.linguacart-wish fieldset ul li label { margin: 0; }
+/* A finger would leave the line it touched last marked. */
+@media (hover: hover) { .linguacart-wish label:hover { background: rgba(128, 128, 128, 0.08); } }
+.linguacart-wish label:has(:checked) { background: rgba(128, 128, 128, 0.16); }
+.linguacart-wish label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: -2px; }
+.linguacart-wish img.linguacart-flag { display: inline-block; flex: 0 0 auto; width: 1.25em; height: auto; margin: 0; box-shadow: 0 0 0 1px rgba(128, 128, 128, 0.35); }
+.linguacart-wish span.linguacart-flag { flex: 0 0 auto; width: 1.25em; }
+.linguacart-wish .linguacart-wish-name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.linguacart-wish input[type="checkbox"] { flex: 0 0 auto; width: 1.25em; height: 1.25em; margin: 0; accent-color: currentColor; }
+/* Themes narrow their buttons on phones; this one fills the box on every screen. */
+.linguacart-wish form button[type="submit"] { width: 100%; min-height: 44px; margin: 0.8em 0 0; }
+.linguacart-wish .linguacart-wish-note { margin: 0.5em 0 0; font-size: 0.875em; line-height: 1.4; text-align: center; }
+.linguacart-wish .linguacart-wish-hint { margin: 0 0 0.5em; padding: 0.4em 0.6em; border: 2px solid currentColor; border-radius: 0.4em; font-weight: 700; }
+/* The answer takes the focus to be read out; it is nothing to act on, so no ring. */
+#linguacart-wish:focus { outline: none; }
+/* The answer after sending: a check mark, or an exclamation mark where nothing was noted. */
+.linguacart-wish .linguacart-wish-answer { display: flex; align-items: center; gap: 0.7em; margin: 0; padding: 0.8em; }
+.linguacart-wish .linguacart-wish-answer::before { content: "\2713" / ""; display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 1.8em; height: 1.8em; border: 2px solid currentColor; border-radius: 50%; font-weight: 700; line-height: 1; }
+.linguacart-wish .linguacart-wish-failed::before { content: "!" / ""; }
