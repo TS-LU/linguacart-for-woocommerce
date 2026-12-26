@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.5.1
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,8 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 * If you switch it on, a book lists all its editions with a quantity each, and one button adds them to the cart.
 * Books can form a series with volume numbers. One button puts the whole series into the cart in one edition.
 * If you switch it on, book pages carry schema.org data with every edition.
+* If you switch it on, a book can be bought in two languages at once, with a discount if you set one.
+* If you switch it on, a product feed per language for Google Merchant Center and similar services.
 * A report shows what was sold in which book language and edition, and in which language of the shop customers bought.
 * If you switch it on, customers can wish for a language a book does not have yet. Only a number is stored, nothing about the customer.
 * Printed editions can show delivery time, manufacturer, responsible person and safety information, per shop, product or edition. Which of them your shop needs is for you to check.
@@ -37,7 +39,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 
 WooCommerce, and Polylang for translated pages. Book editions work without Polylang. In Polylang, choose the language as a directory in the address and hide it for the default language.
 
-LinguaCart sends no data to other services, sets no cookies and does not track. Translations are your own, nothing is translated automatically.
+LinguaCart sends no data to other services, sets no cookies and does not track. A product feed, if you switch it on, is a public address that a service reads. Translations are your own, nothing is translated automatically.
 
 LinguaCart is an independent plugin. It is not affiliated with, endorsed or sponsored by Automattic, WooCommerce or Polylang. WooCommerce® is a registered trademark of Automattic Inc.
 
@@ -91,6 +93,14 @@ They stay, unless you tick "Delete data" under WooCommerce > Settings > Products
 
 Address bases such as /product/ are the same in all languages, and values of attributes that belong to a single product are not translated. Use global attributes instead.
 
+= Is there a product feed? =
+
+Yes, one per language, switched off until you turn it on under WooCommerce > Settings > Products > Book editions, where its addresses are shown. It lists what a visitor sees: titles, prices, availability and ISBN. E-books and other downloads are listed only if you tick a second box, because Google does not allow e-books in Shopping ads, only in free listings. Whether a service such as Google Merchant Center accepts your goods is its decision.
+
+= Is there a discount for buying two languages? =
+
+Only if you enter one. It applies while two languages of one book are in the cart. Where book prices are fixed by law, as in Germany, only the publisher may set such a price.
+
 == Screenshots ==
 
 1. One product page in the language of the visitor, with the matching edition preselected.
@@ -101,6 +111,11 @@ Address bases such as /product/ are the same in all languages, and values of att
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.6.0 =
+* Product feed per language for Google Merchant Center and similar services, if switched on.
+* A book can be bought in two languages at once, with a discount if set.
+* German texts for shops that address customers with "Sie".
 
 = 0.5.1 =
 * The wish for a missing language is a compact box with a flag per language.

@@ -47,6 +47,8 @@ price and orders stay with one product. Only its texts are translated.
   language of the shop customers bought
 - if you switch it on, customers can wish for a language a book does not have yet. Only a number per book and language
   is stored
+- if you switch it on, a book can be bought in two languages at once, with a discount if you set one
+- if you switch it on, a product feed per language for Google Merchant Center and similar services
 
 It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
 
@@ -85,7 +87,6 @@ Deleting the plugin keeps your translations, unless "Delete data" is ticked in i
 
 Planned for later versions, without dates:
 
-- a product feed and a two-language set
 - machine pre-translation as a first draft, switched off as installed
 
 ## Documentation
@@ -95,6 +96,7 @@ Planned for later versions, without dates:
 - [Cart, checkout, emails and account](docs/checkout.md)
 - [Book editions](docs/editions.md), [series and book data](docs/series.md) and [printed editions](docs/printed.md)
 - [Sales by language and wished languages](docs/languages.md)
+- [Product feed](docs/feed.md) and [two languages together](docs/set.md)
 - [Import and export of translations](docs/import-export.md)
 - [Known limits](docs/later.md)
 - [Development and checks](docs/development.md)

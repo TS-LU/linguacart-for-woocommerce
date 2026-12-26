@@ -18,6 +18,8 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 		if ( $site ) {
 			switch_to_blog( $site );
 		}
+		// Cached product feeds, which are no data of the shop.
+		array_map( 'wp_delete_file', (array) glob( trailingslashit( (string) wp_upload_dir( null, false )['basedir'] ) . 'linguacart-feed/*.xml*' ) );
 		if ( 'yes' === get_option( 'linguacart_delete_data' ) ) {
 			$own = $wpdb->esc_like( '_linguacart_' ) . '%';
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- all rows at once, the cache is emptied below.

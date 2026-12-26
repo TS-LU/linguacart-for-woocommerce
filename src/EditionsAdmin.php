@@ -21,6 +21,8 @@ final class EditionsAdmin {
 		add_action( 'woocommerce_variation_options_pricing', array( $this, 'price_field' ), 10, 3 );
 		add_action( 'woocommerce_product_after_variable_attributes', array( $this, 'description_fields' ), 10, 3 );
 		add_action( 'woocommerce_admin_process_variation_object', array( $this, 'save_variation' ), 10, 2 );
+		add_action( 'woocommerce_product_options_global_unique_id', array( $this, 'number_field' ) );
+		add_action( 'woocommerce_admin_process_product_object', array( $this, 'save_number' ) );
 	}
 
 	public function section( $sections ) {
@@ -85,10 +87,52 @@ final class EditionsAdmin {
 				'default' => 'no',
 			),
 			array(
+				'id'      => Bundle::OPTION,
+				'type'    => 'checkbox',
+				'title'   => __( 'Two languages together', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'On the page of a book, offer to buy it in two languages at once', 'linguacart-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
+				'id'                => Bundle::DISCOUNT,
+				'type'              => 'number',
+				'title'             => __( 'Discount for two languages (%)', 'linguacart-for-woocommerce' ),
+				'desc'              => __( 'Taken off both books while two languages of one book are in the cart. Empty or 0 gives no discount. Where book prices are fixed by law, as in Germany, only the publisher may set such a price.', 'linguacart-for-woocommerce' ),
+				'default'           => '',
+				'css'               => 'width: 6em;',
+				'custom_attributes' => array(
+					'min'  => '0',
+					'max'  => '90',
+					'step' => '0.01',
+				),
+			),
+			array(
+				'id'      => Feed::OPTION,
+				'type'    => 'checkbox',
+				'title'   => __( 'Product feed', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'Publish a product feed per language for Google Merchant Center and similar services', 'linguacart-for-woocommerce' ),
+				'desc_tip' => $this->feed_addresses(),
+				'default' => 'no',
+			),
+			array(
+				'id'      => Feed::DOWNLOADS,
+				'type'    => 'checkbox',
+				'title'   => __( 'Downloads in the feed', 'linguacart-for-woocommerce' ),
+				'desc'    => __( 'List e-books, other downloads and virtual products too. Off by default: Google does not allow e-books and digital books in Shopping ads (audiobooks excepted), only in free listings.', 'linguacart-for-woocommerce' ),
+				'default' => 'no',
+			),
+			array(
 				'id'   => self::SECTION,
 				'type' => 'sectionend',
 			),
 		);
+	}
+
+	/** The addresses a service is given, one per language. */
+	private function feed_addresses(): string {
+		$addresses = array_map( array( Feed::class, 'address' ), $this->provider->languages() );
+		/* translators: %s: web addresses */
+		return sprintf( __( 'Addresses: %s. A feed is built at most once an hour.', 'linguacart-for-woocommerce' ), implode( ' , ', array_map( 'esc_url', $addresses ) ) );
 	}
 
 	/** Last on the page. Read by uninstall.php. */
@@ -206,7 +250,41 @@ final class EditionsAdmin {
 		);
 	}
 
+	/** For the product feed, beside the field for the ISBN of a simple product. */
+	public function number_field(): void {
+		global $product_object;
+		if ( $product_object instanceof \WC_Product ) {
+			echo '<p class="form-field show_if_simple"><label for="linguacart_no_gtin">' . esc_html__( 'No ISBN at all', 'linguacart-for-woocommerce' ) . '</label>';
+			$this->number_box( 'linguacart_no_gtin', 'linguacart_no_gtin', $product_object );
+			echo '<span class="description">' . esc_html__( 'No ISBN or other number was ever given to this product. The product feed then says so.', 'linguacart-for-woocommerce' ) . '</span></p>';
+		}
+	}
+
+	private function number_box( string $id, string $name, \WC_Product $product ): void {
+		printf(
+			'<input type="hidden" name="%2$s" value="no" /><input type="checkbox" class="checkbox" id="%1$s" name="%2$s" value="yes"%3$s /> ',
+			esc_attr( $id ),
+			esc_attr( $name ),
+			checked( $product->get_meta( Feed::NO_GTIN ), 'yes', false )
+		);
+	}
+
+	public function save_number( \WC_Product $product ): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce has checked its nonce before this action.
+		if ( isset( $_POST['linguacart_no_gtin'] ) && is_string( $_POST['linguacart_no_gtin'] ) && current_user_can( 'edit_product', $product->get_id() ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$product->update_meta_data( Feed::NO_GTIN, 'yes' === sanitize_key( wp_unslash( $_POST['linguacart_no_gtin'] ) ) ? 'yes' : 'no' );
+		}
+	}
+
 	public function description_fields( $loop, $data, $post ): void {
+		$variation = wc_get_product( $post );
+		if ( $variation instanceof \WC_Product_Variation ) {
+			$id = "linguacart_no_gtin_$loop";
+			echo '<p class="form-row form-row-full options"><label for="' . esc_attr( $id ) . '">';
+			$this->number_box( $id, "linguacart_no_gtin[$loop]", $variation );
+			echo esc_html__( 'No ISBN or other number was ever given to this edition. The product feed then says so.', 'linguacart-for-woocommerce' ) . '</label></p>';
+		}
 		foreach ( $this->targets() as $language => $name ) {
 			$id = "linguacart_description_{$loop}_{$language}";
 			printf(
@@ -234,6 +312,9 @@ final class EditionsAdmin {
 				$same = false;
 			}
 			$variation->update_meta_data( EditionPrices::META, $same ? 'yes' : 'no' );
+		}
+		if ( isset( $_POST['linguacart_no_gtin'][ $loop ] ) ) {
+			$variation->update_meta_data( Feed::NO_GTIN, 'yes' === sanitize_key( wp_unslash( $_POST['linguacart_no_gtin'][ $loop ] ) ) ? 'yes' : 'no' );
 		}
 		foreach ( array_keys( $this->targets() ) as $language ) {
 			if ( isset( $_POST['linguacart_description'][ $loop ][ $language ] ) && is_string( $_POST['linguacart_description'][ $loop ][ $language ] ) ) {

@@ -131,7 +131,6 @@ final class Wishes {
 		echo '</form></details></div>';
 	}
 
-	/** The flag of a value of the book language attribute. Its slug stands in where no language is set for it. */
 	/**
 	 * What became of the wish. Only languages the book misses are named, whatever the address says.
 	 *
@@ -151,6 +150,7 @@ final class Wishes {
 		return '2' === $done ? $text . ' ' . __( 'The other languages could not be noted just now. Please try again later.', 'linguacart-for-woocommerce' ) : $text;
 	}
 
+	/** The flag of a value of the book language attribute. Its slug stands in where no language is set for it. */
 	private function flag( int $term_id ): string {
 		$term     = get_term( $term_id );
 		$language = Editions::term_language( $term_id );
@@ -184,11 +184,9 @@ final class Wishes {
 		if ( $sent ) {
 			// Each language once, and only those the book misses.
 			$terms = array_intersect( array_unique( array_map( 'absint', $sent ) ), array_keys( $missing ) );
-			if ( ! $terms ) {
-				return;
-			}
 			$noted = $trap ? $terms : array_filter( $terms, fn( $term ) => $this->count( $id, $term ) );
-			$query = array( self::DONE => $noted ? ( count( $noted ) === count( $terms ) ? '1' : '2' ) : '0' );
+			// A page from before the book got the language still gets an answer. Nothing is counted.
+			$query = array( self::DONE => $noted || ! $terms ? ( count( $noted ) === count( $terms ) ? '1' : '2' ) : '0' );
 			if ( $noted ) {
 				$query[ self::NOTED ] = implode( '-', $noted );
 			}

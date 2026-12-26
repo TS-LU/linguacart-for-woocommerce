@@ -40,6 +40,13 @@ None of these loses data. They are candidates for 1.x, in no order.
 - the block "Add to cart with options" shows no delivery time next to the button. Tab, cart and checkout do
 - pre-orders are known from YITH Pre-Order. Other plugins can use the filter `linguacart_preorder_date`
 
+**Feed and set of two languages**
+
+- the feed names no shipping costs, taxes or Google product category. The filter `linguacart_feed_item` can add them
+- the feed is built by the visit that asks for it. With a very large catalog a service may wait long for the first one
+- pre-orders are listed with their date only up to a year ahead, back orders as out of stock
+- the offer of two languages is on the page of the book only, not in lists, and takes two languages, not more
+
 **Series and book data**
 
 - a book belongs to one series, and series have no page or address of their own

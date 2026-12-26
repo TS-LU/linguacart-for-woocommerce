@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.0 (2026-12-26)
+
+Product feed per language for Google Merchant Center and similar services, with the addresses under
+WooCommerce > Settings > Products > Book editions. Off unless switched on. E-books and other downloads are listed
+only with a second switch, as Google does not allow e-books in Shopping ads. A product or edition can be marked as having
+no ISBN at all; without that mark a missing ISBN is simply left out. See [docs/feed.md](docs/feed.md).
+
+A book can be bought in two languages at once from its page, with a discount if the shop sets one. Off unless
+switched on. See [docs/set.md](docs/set.md).
+
+German texts that address customers with "Sie", for shops set to "Deutsch (Sie)", which showed English texts before.
+
+A wish for a language that the book has got in the meantime is answered instead of being ignored. The box of the
+wish no longer takes a background of the theme.
+
 ## 0.5.1 (2026-12-26)
 
 The wish for a missing language is a compact box in the style of the list of editions: a few flags while it is

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LinguaCart for WooCommerce
  * Description: One product, translated storefront, several book editions. Works with Polylang.
- * Version: 0.5.1
+ * Version: 0.6.0
  * Requires at least: 7.1
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -53,6 +53,8 @@ require __DIR__ . '/src/Catalog.php';
 require __DIR__ . '/src/TranslationFile.php';
 require __DIR__ . '/src/TranslationsPage.php';
 require __DIR__ . '/src/ProductCsv.php';
+require __DIR__ . '/src/Feed.php';
+require __DIR__ . '/src/Bundle.php';
 require __DIR__ . '/src/editions-api.php';
 
 add_action(
@@ -78,6 +80,7 @@ add_action(
 		$list->register();
 		( new \LinguaCart\Series( $list, $provider ) )->register();
 		( new \LinguaCart\BookData() )->register();
+		( new \LinguaCart\Bundle( $list, $provider ) )->register();
 		( new \LinguaCart\Wishes( $provider ) )->register();
 		( new \LinguaCart\ReportPage( $provider ) )->register();
 		( new \LinguaCart\EditionPrices( $provider ) )->register();
@@ -96,6 +99,7 @@ add_action(
 		}
 		// Without a language plugin there is nothing to route or to translate.
 		if ( ! $provider instanceof \LinguaCart\PolylangProvider ) {
+			( new \LinguaCart\Feed( $provider ) )->register();
 			return;
 		}
 		// Extends a WooCommerce class, so it is loaded only now.
@@ -104,6 +108,7 @@ add_action(
 		$routing->register();
 		$engines = new \LinguaCart\SearchEngines( $provider, $routing );
 		$engines->register();
+		( new \LinguaCart\Feed( $provider, $routing ) )->register();
 		( new \LinguaCart\Search( $provider ) )->register();
 		add_action( 'pre_get_posts', array( $provider, 'keep_products' ), 100 );
 		add_action(
@@ -181,3 +186,5 @@ add_action(
 
 register_activation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );
 register_deactivation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );
+// A feed that nobody keeps up to date must not stay online.
+register_deactivation_hook( __FILE__, array( \LinguaCart\Feed::class, 'delete_files' ) );
