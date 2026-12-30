@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (2026-12-30)
+
+Drafts of missing translations by DeepL under Products > Translation drafts, with the API key of the shop's own DeepL
+account. Off until a key is entered. A draft shows in the shop only after somebody has approved it, and never replaces a
+translation that is there. See [docs/pretranslation.md](docs/pretranslation.md).
+
 ## 0.6.0 (2026-12-26)
 
 Product feed per language for Google Merchant Center and similar services, with the addresses under

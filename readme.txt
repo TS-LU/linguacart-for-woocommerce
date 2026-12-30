@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 * Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language. Search engines are kept away from pages that are not translated.
 * Cart, checkout and account stay in the language of the page. Customer emails are in the language of the order.
 * All translations can be exported to one CSV file and imported again. A list shows which texts lack one.
+* If you enter the key of your DeepL account, missing texts can be drafted by DeepL, to be reviewed and approved.
 
 **Book editions**
 
@@ -39,7 +40,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 
 WooCommerce, and Polylang for translated pages. Book editions work without Polylang. In Polylang, choose the language as a directory in the address and hide it for the default language.
 
-LinguaCart sends no data to other services, sets no cookies and does not track. A product feed, if you switch it on, is a public address that a service reads. Translations are your own, nothing is translated automatically.
+LinguaCart sets no cookies and does not track. As installed it sends no data to other services; the one exception is described under "External services" and needs your own key. A product feed, if you switch it on, is a public address that a service reads. Nothing is translated automatically. If you wish, DeepL prepares drafts of missing translations, and none shows in the shop before you have approved it.
 
 LinguaCart is an independent plugin. It is not affiliated with, endorsed or sponsored by Automattic, WooCommerce or Polylang. WooCommerce® is a registered trademark of Automattic Inc.
 
@@ -101,6 +102,14 @@ Yes, one per language, switched off until you turn it on under WooCommerce > Set
 
 Only if you enter one. It applies while two languages of one book are in the cart. Where book prices are fixed by law, as in Germany, only the publisher may set such a price.
 
+== External services ==
+
+LinguaCart can ask DeepL, a translation service of DeepL SE in Germany, for drafts of missing translations. This is switched off as installed: nothing is sent until you have entered the API key of your own DeepL account under Products > Translation drafts.
+
+**What is sent, and when:** only when you press "Create drafts". The original texts of up to 50 missing translations go to DeepL with the codes of the two languages and your key, from your server to api.deepl.com, or to api-free.deepl.com with a key of the free plan. These are texts of your shop: names, descriptions, image and attribute texts and your shop texts, also those of products that are not published yet. No customer, order or visitor data and not the address of your shop is sent; DeepL sees the IP address of your server. DeepL counts the characters against your plan and may charge for them.
+
+[Terms of DeepL](https://www.deepl.com/pro-license), [privacy policy of DeepL](https://www.deepl.com/privacy). What DeepL may do with the texts depends on your plan; please read the terms for it.
+
 == Screenshots ==
 
 1. One product page in the language of the visitor, with the matching edition preselected.
@@ -111,6 +120,9 @@ Only if you enter one. It applies while two languages of one book are in the car
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.7.0 =
+* Drafts of missing translations by DeepL, with your own API key. Off until a key is entered; nothing shows in the shop before you approve it, and no translation is replaced.
 
 = 0.6.0 =
 * Product feed per language for Google Merchant Center and similar services, if switched on.

@@ -49,8 +49,10 @@ price and orders stay with one product. Only its texts are translated.
   is stored
 - if you switch it on, a book can be bought in two languages at once, with a discount if you set one
 - if you switch it on, a product feed per language for Google Merchant Center and similar services
+- if you enter the key of your DeepL account, drafts of missing translations, which show only after you approve them
 
-It sends no data to other services, sets no cookies and does not track. Nothing is translated automatically.
+It sets no cookies and does not track. As installed it sends no data to other services. Nothing is translated
+automatically.
 
 | The shop in French | Translations next to the original |
 | --- | --- |
@@ -83,12 +85,6 @@ For no language cookie, add `define( 'PLL_COOKIE', false );` to `wp-config.php`.
 
 Deleting the plugin keeps your translations, unless "Delete data" is ticked in its settings.
 
-## Roadmap
-
-Planned for later versions, without dates:
-
-- machine pre-translation as a first draft, switched off as installed
-
 ## Documentation
 
 - [Addresses, language switcher and search engines](docs/addresses.md)
@@ -98,6 +94,7 @@ Planned for later versions, without dates:
 - [Sales by language and wished languages](docs/languages.md)
 - [Product feed](docs/feed.md) and [two languages together](docs/set.md)
 - [Import and export of translations](docs/import-export.md)
+- [Translation drafts by DeepL](docs/pretranslation.md)
 - [Known limits](docs/later.md)
 - [Development and checks](docs/development.md)
 - [Changelog](CHANGELOG.md)
