@@ -79,6 +79,7 @@ final class Conversion {
 		add_filter( 'woocommerce_is_purchasable', array( self::class, 'purchasable' ), 100, 2 );
 		add_filter( 'woocommerce_variation_is_purchasable', array( self::class, 'purchasable' ), 100, 2 );
 		add_filter( 'woocommerce_order_needs_payment', array( self::class, 'payable' ), 100, 2 );
+		add_filter( 'woocommerce_order_item_product', array( self::class, 'stock_product' ), 10, 2 );
 		// An order that needs no payment counts as paid. So one that is refused must not get that far.
 		add_action( 'woocommerce_checkout_order_processed', static fn( $id = 0, $posted = array(), $order = null ) => self::refuse( $order ?? $id ), 1, 3 );
 		add_action( 'woocommerce_store_api_checkout_order_processed', static fn( $order = null ) => self::refuse( $order, true ), 1 );
@@ -162,6 +163,50 @@ final class Conversion {
 		return ! self::interrupted( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() );
 	}
 
+	/** The stock moved, but the old line and its download rights still belong to the book itself. */
+	public static function stock_product( $product, $item ) {
+		if ( ! $product instanceof \WC_Product_Variable || ! $item instanceof \WC_Order_Item_Product
+			|| self::variation_id( $item ) || $product->get_id() !== $item->get_product_id() ) {
+			return $product;
+		}
+		$edition = self::stock_edition( $item->get_product_id() );
+		if ( ! $edition ) {
+			return $product;
+		}
+		// All stock paths use these methods, including refunds, status changes and admin line edits.
+		// Leave WooCommerce's _reduced_stock and _restock_refunded_items to count each change once.
+		return new class( $product, $edition ) extends \WC_Product_Variable {
+			public function __construct( $product, private \WC_Product_Variation $edition ) {
+				parent::__construct( $product );
+			}
+
+			public function get_manage_stock( $context = 'view' ) {
+				return $this->edition->get_manage_stock( $context );
+			}
+
+			public function get_stock_quantity( $context = 'view' ) {
+				return $this->edition->get_stock_quantity( $context );
+			}
+
+			public function get_stock_managed_by_id() {
+				return $this->edition->get_id();
+			}
+		};
+	}
+
+	/** WooCommerce drops deleted edition IDs when it reads a line; the stored line still names it. */
+	private static function variation_id( \WC_Order_Item_Product $item ): int {
+		return $item->get_id() ? (int) wc_get_order_item_meta( $item->get_id(), '_variation_id', true ) : $item->get_variation_id();
+	}
+
+	/** The first edition owns the stock only while it still belongs to this conversion. */
+	private static function stock_edition( int $product_id ): ?\WC_Product_Variation {
+		$backup  = self::backup( $product_id );
+		$edition = empty( $backup['edition'] ) ? null : wc_get_product( (int) $backup['edition'] );
+		return $edition instanceof \WC_Product_Variation && $edition->get_parent_id() === $product_id
+			&& 'trash' !== $edition->get_status( 'edit' ) && true === $edition->get_manage_stock( 'edit' ) ? $edition : null;
+	}
+
 	/**
 	 * Nobody pays for an old order whose file has moved to an edition: WooCommerce would release none.
 	 * Such an order was given up before the conversion, or comes back from the trash.
@@ -182,18 +227,27 @@ final class Conversion {
 	 */
 	public static function refuse( $order, bool $store_api = false ): void {
 		$order = is_numeric( $order ) ? wc_get_order( (int) $order ) : $order;
-		if ( ! $order instanceof \WC_Order || $order->get_total() <= 0 ) {
+		if ( ! $order instanceof \WC_Order ) {
 			return;
 		}
 		// The conversion may have begun after this request read the product, so the database is asked again.
 		// The order is saved by now: a conversion that begins later finds it and stops itself.
 		unset( self::$moved[ self::place( $order->get_id() ) ] );
+		$changed = false;
 		foreach ( $order->get_items() as $item ) {
 			if ( $item instanceof \WC_Order_Item_Product ) {
 				wp_cache_delete( $item->get_product_id(), 'post_meta' );
+				$changed      = $changed || self::interrupted( $item->get_product_id() );
+				$variation_id = self::variation_id( $item );
+				if ( $variation_id ) {
+					wp_cache_delete( $variation_id, 'posts' );
+					$edition = get_post( $variation_id );
+					$changed = $changed || ! $edition || 'product_variation' !== $edition->post_type
+						|| (int) $edition->post_parent !== $item->get_product_id() || 'trash' === $edition->post_status;
+				}
 			}
 		}
-		if ( ! self::file_moved( $order ) ) {
+		if ( ! $changed && ! self::file_moved( $order ) ) {
 			return;
 		}
 		$message = __( 'A book in this order is being changed. Please add it to your cart again.', 'linguacart-for-woocommerce' );
@@ -583,6 +637,12 @@ final class Conversion {
 	private static function put_back( int $product_id ): void {
 		$backup             = self::backup( $product_id );
 		$backup['complete'] = false;
+		$edition            = self::stock_edition( $product_id );
+		if ( $edition && ! empty( $backup['properties']['manage_stock'] ) ) {
+			// Save the current stock before deleting its owner, also for an interrupted way back.
+			$backup['properties']['stock_quantity'] = $edition->get_stock_quantity( 'edit' );
+			$backup['properties']['stock_status']   = $edition->get_stock_status( 'edit' );
+		}
 		self::saving( static fn() => update_post_meta( $product_id, self::BACKUP, wp_slash( $backup ) ) );
 		foreach ( self::editions( $product_id ) as $edition ) {
 			$variation = wc_get_product( $edition );

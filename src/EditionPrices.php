@@ -31,20 +31,21 @@ final class EditionPrices {
 			return;
 		}
 		foreach ( $this->siblings( $product ) as $sibling ) {
-			if ( Editions::language_of( $sibling ) === $this->provider->default_language() && '' !== (string) $sibling->get_regular_price( 'edit' ) ) {
+			if ( Editions::language_of( $sibling ) === $this->provider->default_language() ) {
 				$product->set_regular_price( $sibling->get_regular_price( 'edit' ) );
 				$product->set_sale_price( $sibling->get_sale_price( 'edit' ) );
 				$product->set_date_on_sale_from( $sibling->get_date_on_sale_from( 'edit' ) );
 				$product->set_date_on_sale_to( $sibling->get_date_on_sale_to( 'edit' ) );
-				$product->update_meta_data( self::META, 'yes' );
+				if ( '' !== (string) $sibling->get_regular_price( 'edit' ) ) {
+					$product->update_meta_data( self::META, 'yes' );
+				}
 				return;
 			}
 		}
 	}
 
 	public function pass_on( $product ): void {
-		if ( ! $product instanceof \WC_Product_Variation || Editions::language_of( $product ) !== $this->provider->default_language()
-			|| '' === (string) $product->get_regular_price( 'edit' ) ) {
+		if ( ! $product instanceof \WC_Product_Variation || Editions::language_of( $product ) !== $this->provider->default_language() ) {
 			return;
 		}
 		foreach ( $this->siblings( $product ) as $sibling ) {

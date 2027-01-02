@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.1 (2027-01-02)
+
+Orders placed before a book was converted into editions return stock to the edition when refunded with restocking
+or cancelled, also for books converted with an earlier version. Stock stays right when the book is turned back
+into a simple product.
+
+Clearing the default language's price also clears editions set to use the same price.
+
+While a book is being changed, the final checkout check also refuses free orders and editions that no longer exist.
+
 ## 0.7.0 (2026-12-30)
 
 Drafts of missing translations by DeepL under Products > Translation drafts, with the API key of the shop's own DeepL

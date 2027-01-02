@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -120,6 +120,12 @@ LinguaCart can ask DeepL, a translation service of DeepL SE in Germany, for draf
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.7.1 =
+* Orders placed before a book was converted into editions return stock to the edition when refunded with restocking or cancelled, also for books converted with an earlier version.
+* Stock stays right when a book is turned back into a simple product.
+* Clearing the default language's price also clears editions set to use the same price.
+* While a book is being changed, the final checkout check also refuses free orders and editions that no longer exist.
 
 = 0.7.0 =
 * Drafts of missing translations by DeepL, with your own API key. Off until a key is entered; nothing shows in the shop before you approve it, and no translation is replaced.
