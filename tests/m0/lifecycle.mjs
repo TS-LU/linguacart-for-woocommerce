@@ -7,8 +7,9 @@ const install = ( zip ) => wp( 'plugin', 'install', `/tmp/zips/${ zip }.zip`, '-
 const present = () => shell( [ 'sh', '-c', 'ls -d /var/www/html/wp-content/plugins/linguacart-for-woocommerce 2>/dev/null || true' ] ).trim() !== '';
 // Everything that belongs to the shop and not to the plugin.
 // Without the debug log source of an order: WooCommerce removes it in the background, minutes after the order.
+// Without WordPress fallback menus (wp_navigation), created on the first navigation block render.
 const shop = () => php( `global $wpdb; wp_cache_flush(); $own = "NOT LIKE '%linguacart%'"; $skip = "NOT IN ('_edit_lock','_edit_last','total_sales')"; $part = array();
-	$part['posts'] = $wpdb->get_results( "SELECT ID, post_title, post_excerpt, post_content, post_name, post_status, post_parent, post_type FROM {$wpdb->posts} WHERE post_type NOT IN ('revision','customize_changeset') ORDER BY ID" );
+	$part['posts'] = $wpdb->get_results( "SELECT ID, post_title, post_excerpt, post_content, post_name, post_status, post_parent, post_type FROM {$wpdb->posts} WHERE post_type NOT IN ('revision','customize_changeset','wp_navigation') ORDER BY ID" );
 	$part['postmeta'] = $wpdb->get_results( "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key $own AND meta_key $skip ORDER BY meta_id" );
 	$part['terms'] = $wpdb->get_results( "SELECT t.term_id, t.name, t.slug, x.taxonomy, x.description, x.count FROM {$wpdb->terms} t JOIN {$wpdb->term_taxonomy} x USING ( term_id ) ORDER BY t.term_id" );
 	$part['relations'] = $wpdb->get_results( "SELECT object_id, term_taxonomy_id FROM {$wpdb->term_relationships} ORDER BY 1, 2" );

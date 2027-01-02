@@ -24,7 +24,7 @@ final class Feed {
 	public function __construct( private LanguageProvider $provider, private ?Routing $routing = null ) {}
 
 	public function register(): void {
-		foreach ( array( self::OPTION, self::DOWNLOADS ) as $option ) {
+		foreach ( array( self::OPTION, self::DOWNLOADS, 'woocommerce_coming_soon' ) as $option ) {
 			// The first save of an option adds it.
 			add_action( "add_option_$option", array( self::class, 'delete_files' ), 10, 0 );
 			add_action( "update_option_$option", array( self::class, 'delete_files' ), 10, 0 );
@@ -48,6 +48,22 @@ final class Feed {
 	public static function delete_files(): void {
 		foreach ( (array) glob( self::directory() . '/*.xml*' ) as $file ) {
 			wp_delete_file( (string) $file );
+		}
+	}
+
+	/** WordPress calls a network deactivation only on the current site. */
+	public static function deactivate( bool $network = false ): void {
+		if ( ! $network || ! is_multisite() ) {
+			self::delete_files();
+			return;
+		}
+		foreach ( get_sites( array( 'fields' => 'ids', 'network_id' => get_current_network_id(), 'number' => 0 ) ) as $site ) {
+			switch_to_blog( $site );
+			try {
+				self::delete_files();
+			} finally {
+				restore_current_blog();
+			}
 		}
 	}
 
@@ -179,7 +195,9 @@ final class Feed {
 			WC()->customer = $visitor;
 			fclose( $out );
 		}
-		if ( $complete && rename( $part, $file ) ) {
+		// A settings change or deactivation also removes unfinished files. Do not publish that build.
+		clearstatcache();
+		if ( $complete && is_file( $part ) && rename( $part, $file ) ) {
 			return true;
 		}
 		wp_delete_file( $part );

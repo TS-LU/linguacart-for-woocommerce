@@ -204,7 +204,7 @@ await see( 'French global attribute name from the admin', '.woocommerce-product-
 // An attribute name with an umlaut: entered in the German admin, shown in French.
 await page.goto( `${ base }/wp-admin/post.php?post=${ seed.simple }&action=edit` );
 await tab.click();
-const size = page.locator( 'input[aria-label="Attribute “Größe”"][name$="[fr]"]' );
+const size = page.locator( 'input[aria-label^="Attribute “Größe” ("][name$="[fr]"]' );
 check( 'the product tab offers the attribute with an umlaut', ( await size.count() ) === 1 );
 if ( await size.count() ) {
 	await size.fill( 'Taille' );

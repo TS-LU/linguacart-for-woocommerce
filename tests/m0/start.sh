@@ -50,7 +50,7 @@ define( 'WP_DEBUG_LOG', '/tmp/debug.log' );
 define( 'WP_DEBUG_DISPLAY', false );
 PHP
 wpc core install --url="$url" --title="LinguaCart Test" --admin_user=admin --admin_password=admin-local-only --admin_email=admin@example.com --skip-email
-wpc plugin install woocommerce --version="${WC_VERSION:-11.4.1}" --activate
+wpc plugin install woocommerce --version="${WC_VERSION:-11.4.2}" --activate
 wpc plugin install polylang --version="${PLL_VERSION:-3.9.3}" --activate
 wpc plugin install yith-pre-order-for-woocommerce --version=3.22.0 --activate
 wpc theme install storefront

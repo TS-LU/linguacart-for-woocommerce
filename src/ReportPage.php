@@ -8,6 +8,7 @@ defined( 'ABSPATH' ) || exit;
 final class ReportPage {
 	private const SLUG   = 'linguacart-languages';
 	private const FORGET = 'linguacart_forget_wish';
+	private const EXPORT = 'linguacart_export_report';
 
 	/** Orders read at once. */
 	private const ORDERS = 200;
@@ -17,6 +18,7 @@ final class ReportPage {
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'menu' ), 60 );
 		add_action( 'admin_post_' . self::FORGET, array( $this, 'forget' ) );
+		add_action( 'admin_post_' . self::EXPORT, array( $this, 'export' ) );
 	}
 
 	public function menu(): void {
@@ -47,9 +49,7 @@ final class ReportPage {
 	}
 
 	private function sales(): void {
-		$today = current_datetime();
-		$from  = $this->day( 'from', $today->modify( '-29 days' )->format( 'Y-m-d' ) );
-		$to    = $this->day( 'to', $today->format( 'Y-m-d' ) );
+		list( $from, $to ) = $this->period();
 		echo '<form method="get" action="' . esc_url( admin_url( 'admin.php' ) ) . '"><p><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" />';
 		echo '<label>' . esc_html__( 'From', 'linguacart-for-woocommerce' ) . ' <input type="date" name="from" value="' . esc_attr( $from ) . '" required /></label> ';
 		echo '<label>' . esc_html__( 'To', 'linguacart-for-woocommerce' ) . ' <input type="date" name="to" value="' . esc_attr( $to ) . '" required /></label> ';
@@ -59,6 +59,7 @@ final class ReportPage {
 			return;
 		}
 		$sales = $this->collect( $from, $to );
+		$this->download( array( 'tab' => 'sales', 'from' => $from, 'to' => $to ) );
 		echo '<p>' . esc_html__( 'Orders that are paid for, by the day they were placed. Amounts are without tax and after discounts, refunds are taken off.', 'linguacart-for-woocommerce' ) . ' ' . esc_html__( 'A refund of an amount alone, without order lines, is taken off all parts of its order in proportion, tax and shipping included, so each book carries its share.', 'linguacart-for-woocommerce' ) . '</p>';
 		if ( ! $sales['editions'] ) {
 			echo '<p><strong>' . esc_html__( 'No editions were sold in this time.', 'linguacart-for-woocommerce' ) . '</strong></p>';
@@ -137,9 +138,11 @@ final class ReportPage {
 				$language = (string) $order->get_meta( Emails::META );
 				$shop[ $language ] ??= array(
 					'orders' => 0,
+					'counts' => array(),
 					'money'  => array(),
 				);
 				++$shop[ $language ]['orders'];
+				$shop[ $language ]['counts'][ $currency ] = ( $shop[ $language ]['counts'][ $currency ] ?? 0 ) + 1;
 				$shop[ $language ]['money'][ $currency ] = ( $shop[ $language ]['money'][ $currency ] ?? 0 ) + (float) $order->get_total() - (float) $order->get_total_refunded();
 				$kept = $this->kept( $order );
 				foreach ( $order->get_items() as $item_id => $item ) {
@@ -166,16 +169,20 @@ final class ReportPage {
 						'item'     => $item,
 						'language' => $slug,
 						'quantity' => 0,
+						'counts'   => array(),
 						'money'    => array(),
 					);
 					$languages[ $slug ] ??= array(
 						'quantity' => 0,
+						'counts'   => array(),
 						'money'    => array(),
 					);
-					$editions[ $key ]['quantity']           += $quantity;
-					$editions[ $key ]['money'][ $currency ]  = ( $editions[ $key ]['money'][ $currency ] ?? 0 ) + $net;
-					$languages[ $slug ]['quantity']         += $quantity;
-					$languages[ $slug ]['money'][ $currency ] = ( $languages[ $slug ]['money'][ $currency ] ?? 0 ) + $net;
+					$editions[ $key ]['quantity']              += $quantity;
+					$editions[ $key ]['counts'][ $currency ]    = ( $editions[ $key ]['counts'][ $currency ] ?? 0 ) + $quantity;
+					$editions[ $key ]['money'][ $currency ]     = ( $editions[ $key ]['money'][ $currency ] ?? 0 ) + $net;
+					$languages[ $slug ]['quantity']            += $quantity;
+					$languages[ $slug ]['counts'][ $currency ]  = ( $languages[ $slug ]['counts'][ $currency ] ?? 0 ) + $quantity;
+					$languages[ $slug ]['money'][ $currency ]   = ( $languages[ $slug ]['money'][ $currency ] ?? 0 ) + $net;
 				}
 			}
 			$more = count( $orders ) === self::ORDERS;
@@ -218,13 +225,8 @@ final class ReportPage {
 		if ( 'yes' !== get_option( Wishes::OPTION, 'no' ) ) {
 			echo '<p>' . esc_html__( 'Customers cannot send wishes at the moment. Switch it on under WooCommerce > Settings > Products > Book editions.', 'linguacart-for-woocommerce' ) . '</p>';
 		}
-		$rows = array();
-		foreach ( Wishes::rows() as $row ) {
-			$product = wc_get_product( $row['product'] );
-			if ( $product ) {
-				$rows[] = $row + array( 'object' => $product );
-			}
-		}
+		$rows = Wishes::report();
+		$this->download( array( 'tab' => 'wishes' ) );
 		if ( ! $rows ) {
 			echo '<p><strong>' . esc_html__( 'No wishes yet.', 'linguacart-for-woocommerce' ) . '</strong></p>';
 			return;
@@ -232,21 +234,19 @@ final class ReportPage {
 		echo '<p>' . esc_html__( 'A number per book and language. Nothing is stored about who wished, so one person can count more than once.', 'linguacart-for-woocommerce' ) . '</p>';
 		$this->head( 'linguacart-wishes', array( __( 'Book', 'linguacart-for-woocommerce' ), __( 'Language', 'linguacart-for-woocommerce' ), __( 'Wishes', 'linguacart-for-woocommerce' ), __( 'State', 'linguacart-for-woocommerce' ), '' ) );
 		foreach ( $rows as $row ) {
-			$term    = get_term( $row['term'], Editions::taxonomy() );
-			$missing = Wishes::missing( $row['object'] );
-			$action  = '';
+			$action = '';
 			if ( current_user_can( 'manage_woocommerce' ) ) {
 				$url    = wp_nonce_url( admin_url( 'admin-post.php?action=' . self::FORGET . '&book=' . $row['product'] . '&term=' . $row['term'] ), self::FORGET );
 				/* translators: 1: book, 2: language */
-				$label  = sprintf( __( 'Delete the wishes for %1$s in %2$s', 'linguacart-for-woocommerce' ), wp_strip_all_tags( $row['object']->get_name() ), $term instanceof \WP_Term ? $term->name : __( 'Deleted', 'linguacart-for-woocommerce' ) );
+				$label  = sprintf( __( 'Delete the wishes for %1$s in %2$s', 'linguacart-for-woocommerce' ), $row['book'], $row['language'] );
 				$action = '<a href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '">' . esc_html__( 'Delete', 'linguacart-for-woocommerce' ) . '</a>';
 			}
 			$this->row(
 				array(
-					wp_strip_all_tags( $row['object']->get_name() ),
-					$term instanceof \WP_Term ? $term->name : __( 'Deleted', 'linguacart-for-woocommerce' ),
+					$row['book'],
+					$row['language'],
 					$row['wishes'],
-					isset( $missing[ $row['term'] ] ) || ! $term instanceof \WP_Term ? __( 'Missing', 'linguacart-for-woocommerce' ) : __( 'Available now', 'linguacart-for-woocommerce' ),
+					$row['state'],
 				),
 				$action
 			);
@@ -257,11 +257,74 @@ final class ReportPage {
 	public function forget(): void {
 		check_admin_referer( self::FORGET );
 		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( esc_html__( 'You are not allowed to do this.', 'linguacart-for-woocommerce' ), 403 );
+			wp_die( esc_html_x( 'You are not allowed to do this.', 'book reports', 'linguacart-for-woocommerce' ), 403 );
 		}
 		Wishes::forget( isset( $_GET['book'] ) ? absint( $_GET['book'] ) : 0, isset( $_GET['term'] ) ? absint( $_GET['term'] ) : 0 );
 		wp_safe_redirect( $this->url( 'wishes' ) );
 		exit;
+	}
+
+	private function download( array $filter ): void {
+		$url = wp_nonce_url( add_query_arg( array( 'action' => self::EXPORT ) + $filter, admin_url( 'admin-post.php' ) ), self::EXPORT );
+		echo '<p><a class="button" id="linguacart-report-csv" href="' . esc_url( $url ) . '">' . esc_html__( 'Download CSV', 'linguacart-for-woocommerce' ) . '</a></p>';
+	}
+
+	public function export(): void {
+		if ( ! current_user_can( 'view_woocommerce_reports' ) ) {
+			wp_die( esc_html_x( 'You are not allowed to do this.', 'book reports', 'linguacart-for-woocommerce' ), 403 );
+		}
+		check_admin_referer( self::EXPORT );
+		wc_set_time_limit( 0 );
+		$wishes = isset( $_GET['tab'] ) && 'wishes' === sanitize_key( wp_unslash( $_GET['tab'] ) );
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=UTF-8' );
+		header( 'Content-Disposition: attachment; filename="linguacart-' . ( $wishes ? 'wishes' : 'sales' ) . '-' . current_datetime()->format( 'Y-m-d' ) . '.csv"' );
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- writes the download stream, not a file.
+		$out = fopen( 'php://output', 'wb' );
+		if ( ! $out ) {
+			exit;
+		}
+		fwrite( $out, "\xEF\xBB\xBF" );
+		if ( $wishes ) {
+			self::csv( $out, array( __( 'Book', 'linguacart-for-woocommerce' ), __( 'Language', 'linguacart-for-woocommerce' ), __( 'Wishes', 'linguacart-for-woocommerce' ), __( 'State', 'linguacart-for-woocommerce' ) ) );
+			foreach ( Wishes::report() as $row ) {
+				self::csv( $out, array( $row['book'], $row['language'], $row['wishes'], $row['state'] ) );
+			}
+		} else {
+			list( $from, $to ) = $this->period();
+			$sales = '' === Editions::taxonomy() ? array() : $this->collect( $from, $to );
+			self::csv( $out, array( __( 'Group', 'linguacart-for-woocommerce' ), __( 'Book', 'linguacart-for-woocommerce' ), __( 'Edition', 'linguacart-for-woocommerce' ), __( 'Language', 'linguacart-for-woocommerce' ), __( 'Books sold', 'linguacart-for-woocommerce' ), __( 'Orders', 'linguacart-for-woocommerce' ), __( 'Currency', 'linguacart-for-woocommerce' ), __( 'Net sales', 'linguacart-for-woocommerce' ), __( 'Order totals', 'linguacart-for-woocommerce' ) ) );
+			$names = $this->provider->names();
+			foreach ( $sales as $group => $lines ) {
+				if ( 'shop' === $group && count( $names ) <= 1 ) {
+					continue;
+				}
+				foreach ( $lines as $key => $line ) {
+					foreach ( $line['money'] as $currency => $amount ) {
+						$row = match ( $group ) {
+							'languages' => array( __( 'By book language', 'linguacart-for-woocommerce' ), '', '', $this->language_name( (string) $key ), $line['counts'][ $currency ], '', $currency, (float) $amount, '' ),
+							'editions'  => array( __( 'By edition', 'linguacart-for-woocommerce' ), $line['book'], $line['edition'], '', $line['counts'][ $currency ], '', $currency, (float) $amount, '' ),
+							'shop'      => array( __( 'By language of the shop', 'linguacart-for-woocommerce' ), '', '', '' === (string) $key ? __( 'Not recorded', 'linguacart-for-woocommerce' ) : ( $names[ $key ] ?? (string) $key ), '', $line['counts'][ $currency ], $currency, '', (float) $amount ),
+						};
+						self::csv( $out, $row );
+					}
+				}
+			}
+		}
+		fclose( $out );
+		// phpcs:enable
+		exit;
+	}
+
+	/** Texts use the same formula protection as translation exports; signed amounts stay numbers. */
+	private static function csv( $out, array $row ): void {
+		$row = array_map( static fn( $cell ): string => is_string( $cell ) ? TranslationFile::escape( html_entity_decode( $cell, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) : ( is_float( $cell ) ? number_format( $cell, wc_get_price_decimals(), '.', '' ) : (string) $cell ), $row );
+		fputcsv( $out, $row, ',', '"', '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- the download stream.
+	}
+
+	private function period(): array {
+		$today = current_datetime();
+		return array( $this->day( 'from', $today->modify( '-29 days' )->format( 'Y-m-d' ) ), $this->day( 'to', $today->format( 'Y-m-d' ) ) );
 	}
 
 	private function day( string $name, string $fallback ): string {

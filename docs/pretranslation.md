@@ -33,6 +33,11 @@ A draft whose short codes, placeholders or printf marks differ from the original
 draft stays waiting with an explanation, while other valid ticked drafts in the same save are approved. Correct the
 marks and try again. Cleaning and the right to edit each text are checked again at approval.
 
+Registered shortcodes must remain unchanged, with or without attributes (including unnamed attributes such as
+`[flag en]` when `flag` is registered). Unregistered tags are protected only when they have a matching closing tag
+in the same text, an explicit `name=value` attribute or a self-closing `/]`. Other bracketed text, such as `[Neu]`,
+`[Neu!]`, `[Band 1]`, `[siehe oben]` or `[See above]`, is prose and may be translated and approved.
+
 ## What is sent
 
 The original texts and the codes of the two languages: names, descriptions, image, category and attribute texts and

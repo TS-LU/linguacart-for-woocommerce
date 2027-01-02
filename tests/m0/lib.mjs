@@ -68,3 +68,25 @@ export const signIn = async ( page ) => {
 	} );
 	await Promise.all( [ page.waitForURL( /wp-admin/ ), page.click( '#wp-submit' ) ] );
 };
+
+// A reader independent of the plugin, for checking CSV downloads.
+export const parseCsv = ( csv, separator = ',' ) => {
+	const rows = [ [ '' ] ];
+	let quoted = false;
+	for ( let i = csv.charCodeAt( 0 ) === 0xfeff ? 1 : 0; i < csv.length; i++ ) {
+		const row = rows.at( -1 );
+		if ( quoted ? csv[ i ] !== '"' : ! [ '"', separator, '\n' ].includes( csv[ i ] ) ) {
+			row[ row.length - 1 ] += csv[ i ];
+		} else if ( quoted && csv[ i + 1 ] === '"' ) {
+			row[ row.length - 1 ] += csv[ ++i ];
+		} else if ( csv[ i ] === '"' ) {
+			quoted = ! quoted;
+		} else if ( csv[ i ] === separator ) {
+			row.push( '' );
+		} else {
+			rows.push( [ '' ] );
+		}
+	}
+	const [ header, ...body ] = rows.filter( ( row ) => row.join( '' ) );
+	return body.map( ( row ) => Object.fromEntries( header.map( ( name, i ) => [ name, row[ i ] ] ) ) );
+};

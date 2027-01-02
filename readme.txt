@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ LinguaCart is an independent plugin. It is not affiliated with, endorsed or spon
 
 = Where is the sales report? =
 
-Under WooCommerce > Book languages. It counts paid orders of the days you choose, without tax, with refunds taken off.
+Under WooCommerce > Book languages. It counts paid orders of the days you choose, without tax, with refunds taken off. Both the sales report and the language wishes have a CSV download for users who can view WooCommerce reports. The sales CSV uses the selected dates and separates currencies, including quantities and order counts. No customer data is included.
 
 = What is stored when a customer wishes for a language? =
 
@@ -80,7 +80,7 @@ Yes. Under Products > Translations, tick "Import as drafts for review" and "Save
 
 Approval checks edit rights and cleans the text again. A changed original or a translation entered meanwhile discards the draft. Different placeholders prevent approval: the edited draft stays waiting with an explanation, while other valid ticked drafts save.
 
-Address drafts can use non-Latin scripts and are exempt from the placeholder comparison. Bracketed prose such as [Band 1] can be translated; shortcode tags and attributes must stay unchanged.
+Address drafts can use non-Latin scripts and are exempt from the placeholder comparison. Bracketed prose such as [Neu], [Neu!], [Band 1], [siehe oben] or [See above] can be translated and approved. Registered shortcodes must stay unchanged, including unnamed attributes. Unregistered tags are protected only with a matching closing tag in the same text, an explicit name=value attribute or a self-closing /].
 
 = Which addresses does Polylang have to use? =
 
@@ -104,7 +104,7 @@ Address bases such as /product/ are the same in all languages, and values of att
 
 = Is there a product feed? =
 
-Yes, one per language, switched off until you turn it on under WooCommerce > Settings > Products > Book editions, where its addresses are shown. It lists what a visitor sees: titles, prices, availability and ISBN. E-books and other downloads are listed only if you tick a second box, because Google does not allow e-books in Shopping ads, only in free listings. Whether a service such as Google Merchant Center accepts your goods is its decision.
+Yes, one per language, switched off until you turn it on under WooCommerce > Settings > Products > Book editions, where its addresses are shown. It lists what a visitor sees: titles, prices, availability and ISBN. E-books and other downloads are listed only if you tick a second box, because Google does not allow e-books in Shopping ads, only in free listings. Switching the shop to WooCommerce Coming soon or deactivating LinguaCart removes the feed files and their direct upload addresses, including every site on network deactivation. Feeds are rebuilt on the next request after reopening or reactivation, if still enabled. Whether a service such as Google Merchant Center accepts your goods is its decision.
 
 = Is there a discount for buying two languages? =
 
@@ -128,6 +128,14 @@ LinguaCart can ask DeepL, a translation service of DeepL SE in Germany, for draf
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.9.0 =
+* Plugin Check includes runtime checks against the installed release files and restores the shared test shop on success or failure.
+* Coming soon and deactivation remove public feed files, also on all sites during network deactivation. Reopening or reactivation rebuilds feeds on demand.
+* Translation fields have accessible names that include their language.
+* Sales and language wishes can be downloaded as CSV, with report permissions, nonces and spreadsheet formula protection. Sales use the selected dates and keep currencies apart.
+* Bracketed words and sentences can be translated and approved. Registered shortcodes, including unnamed attributes, and tags with a matching closing tag, an explicit name=value attribute or a self-closing /] remain protected.
+* The test shop now targets WooCommerce 11.4.2.
 
 = 0.8.0 =
 * CSV import as drafts in the admin and with --drafts on the command line, without a DeepL key. Existing translations and drafts stay, limits and conflicts are reported, and review forms are paged.

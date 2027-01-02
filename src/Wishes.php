@@ -251,6 +251,25 @@ final class Wishes {
 		return $rows;
 	}
 
+	/** The same book names, counts and availability for the report and its CSV. */
+	public static function report(): array {
+		$rows = array();
+		foreach ( self::rows() as $row ) {
+			$product = wc_get_product( $row['product'] );
+			if ( ! $product ) {
+				continue;
+			}
+			$term    = get_term( $row['term'], Editions::taxonomy() );
+			$missing = self::missing( $product );
+			$rows[]  = $row + array(
+				'book'     => wp_strip_all_tags( $product->get_name() ),
+				'language' => $term instanceof \WP_Term ? $term->name : __( 'Deleted', 'linguacart-for-woocommerce' ),
+				'state'    => isset( $missing[ $row['term'] ] ) || ! $term instanceof \WP_Term ? _x( 'Missing', 'book reports', 'linguacart-for-woocommerce' ) : __( 'Available now', 'linguacart-for-woocommerce' ),
+			);
+		}
+		return $rows;
+	}
+
 	public static function forget( int $product_id, int $term_id ): void {
 		delete_option( self::COUNT . $product_id . '_' . $term_id );
 	}

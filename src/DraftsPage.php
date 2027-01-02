@@ -314,9 +314,10 @@ final class DraftsPage {
 		echo '<table class="widefat striped" id="linguacart-drafts"><thead><tr><td class="check-column"></td><th>' . esc_html__( 'Original', 'linguacart-for-woocommerce' ) . '</th><th>' . esc_html__( 'Draft', 'linguacart-for-woocommerce' ) . '</th></tr></thead><tbody>';
 		foreach ( $pages[ $page - 1 ] as $id => $draft ) {
 			$entry = $this->catalog->find( $draft['type'], $draft['id'], $draft['field'] );
-			$label = $entry ? $this->name( $entry, $draft['language'] ) : $draft['type'] . ' ' . $draft['id'] . ', ' . $draft['field'];
+			$label = $entry ? $this->name( $entry, $draft['language'] ) : $draft['type'] . ' ' . $draft['id'] . ', ' . $draft['field'] . ', ' . $draft['language'];
+			$label .= isset( $names[ $draft['language'] ] ) ? ' (' . $names[ $draft['language'] ] . ')' : '';
 			echo '<tr><th class="check-column" scope="row"><input type="checkbox" name="take[]" value="' . esc_attr( $id ) . '" aria-label="' . esc_attr( $label ) . '" /></th>';
-			echo '<td style="width:45%"><strong>' . esc_html( $label . ( isset( $names[ $draft['language'] ] ) ? ' (' . $names[ $draft['language'] ] . ')' : '' ) ) . '</strong><br />' . nl2br( esc_html( $entry['original'] ?? '' ) ) . '</td><td>';
+			echo '<td style="width:45%"><strong>' . esc_html( $label ) . '</strong><br />' . nl2br( esc_html( $entry['original'] ?? '' ) ) . '</td><td>';
 			printf( '<textarea name="text[%s]" rows="%d" style="width:100%%" lang="%s" aria-label="%s">%s</textarea>', esc_attr( $id ), (int) min( 12, 2 + strlen( $draft['draft'] ) / 80 ), esc_attr( $draft['language'] ), esc_attr( $label ), esc_textarea( $draft['draft'] ) );
 			if ( $entry && 'slug' !== $entry['kind'] && self::placeholders( $entry['original'] ) !== self::placeholders( $draft['draft'] ) ) {
 				echo '<p style="color:#b32d2e">' . esc_html__( 'The placeholders differ from the original. This draft cannot be approved.', 'linguacart-for-woocommerce' ) . '</p>';
@@ -426,9 +427,21 @@ final class DraftsPage {
 
 	/** @return string[] */
 	private static function placeholders( string $text ): array {
-		// DeepL keeps its broader bracket protection. Review allows prose such as [Band 1] to change;
-		// shortcode names, closing tags and named attributes must still match in full.
-		preg_match_all( '/\[\/?[a-z_][a-z0-9_-]*(?:\s+[a-z_][a-z0-9_-]*\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s\[\]<>"\'=]+))*\s*\/?\]|\{[a-z0-9_]+\}|%(?:\d+\$)?[sd]/i', $text, $found );
+		// DeepL keeps its broader bracket protection. Prose such as [Neu!] or [siehe oben] may change;
+		// registered tags, paired tags, named attributes and self-closing tags stay literal.
+		preg_match_all( '/\{[a-z0-9_]+\}|%(?:\d+\$)?[sd]/i', $text, $found );
+		preg_match_all( '/\[(\/?)([a-z_][a-z0-9_-]*)(?=\s|\/?\])((?:"[^"]*"|\'[^\']*\'|[^\[\]<>"\'])*)\]/i', $text, $brackets, PREG_SET_ORDER );
+		$opening = array_column( array_filter( $brackets, static fn( $bracket ) => '' === $bracket[1] && ! str_ends_with( $bracket[0], '/]' ) ), 2 );
+		$closing = array_column( array_filter( $brackets, static fn( $bracket ) => '/' === $bracket[1] && '' === trim( $bracket[3] ) ), 2 );
+		$paired  = array_intersect( $opening, $closing );
+		foreach ( $brackets as $bracket ) {
+			$attributes = preg_match( '/(?:^|\s)[a-z_][a-z0-9_-]*\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s\[\]<>"\'=]+)/i', $bracket[3] );
+			if ( shortcode_exists( $bracket[2] ) || in_array( $bracket[2], $paired, true ) || $attributes || str_ends_with( $bracket[0], '/]' ) ) {
+				$found[0][] = $bracket[0];
+			}
+		}
+		// Saved HTML may encode angle brackets and ampersands inside shortcode attributes.
+		$found[0] = array_map( static fn( string $token ): string => htmlspecialchars_decode( $token, ENT_NOQUOTES ), $found[0] );
 		sort( $found[0] );
 		return $found[0];
 	}

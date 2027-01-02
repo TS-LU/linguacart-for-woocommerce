@@ -29,7 +29,10 @@ for pre-orders that have no date or are more than a year away, which Google does
 A feed is built when it is asked for and then kept for an hour (filter `linguacart_feed_max_age`, in seconds).
 Products are read 100 at a time, so memory does not grow with the catalog. While the first build runs, other requests
 get "try again later". The files are in `uploads/linguacart-feed/`. A shop in WooCommerce's "coming soon" mode has
-no feed. The filter `linguacart_feed_item` changes the fields of one item or leaves it out, for example to add
+no feed: switching to Coming soon deletes the completed and unfinished files as well as disabling the endpoint.
+Deactivation deletes them too, on every site if deactivated network-wide. Old direct upload addresses then stop
+serving feeds. When Coming soon ends or the plugin is activated again, enabled feeds are built on the next request;
+there is no scheduled rebuild. The filter `linguacart_feed_item` changes the fields of one item or leaves it out, for example to add
 shipping costs or a `google_product_category`.
 
 Whether a service accepts your goods is its decision, and Google has rules of its own for books and digital goods.

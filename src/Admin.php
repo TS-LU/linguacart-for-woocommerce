@@ -59,11 +59,11 @@ final class Admin {
 		echo '<p>' . esc_html__( 'Empty fields show the text of the default language.', 'linguacart-for-woocommerce' ) . '</p>';
 		foreach ( $this->targets() as $language => $label ) {
 			echo '<div class="options_group"><p><strong>' . esc_html( $label ) . '</strong></p>';
-			$this->paragraph( "linguacart[title][$language]", __( 'Name', 'linguacart-for-woocommerce' ), Translations::post( $id, 'title', $language ) );
+			$this->paragraph( "linguacart[title][$language]", __( 'Name', 'linguacart-for-woocommerce' ), $label, Translations::post( $id, 'title', $language ) );
 			// Shown readable, stored encoded.
-			$this->paragraph( "linguacart[slug][$language]", __( 'Address', 'linguacart-for-woocommerce' ), urldecode( Translations::post( $id, 'slug', $language ) ), 0, urldecode( $product_object->get_slug() ) );
-			$this->paragraph( "linguacart[short][$language]", __( 'Short description', 'linguacart-for-woocommerce' ), Translations::post( $id, 'short', $language ), 3 );
-			$this->paragraph( "linguacart[long][$language]", __( 'Description', 'linguacart-for-woocommerce' ), Translations::post( $id, 'long', $language ), 8 );
+			$this->paragraph( "linguacart[slug][$language]", __( 'Address', 'linguacart-for-woocommerce' ), $label, urldecode( Translations::post( $id, 'slug', $language ) ), 0, urldecode( $product_object->get_slug() ) );
+			$this->paragraph( "linguacart[short][$language]", __( 'Short description', 'linguacart-for-woocommerce' ), $label, Translations::post( $id, 'short', $language ), 3 );
+			$this->paragraph( "linguacart[long][$language]", __( 'Description', 'linguacart-for-woocommerce' ), $label, Translations::post( $id, 'long', $language ), 8 );
 			foreach ( $product_object->get_attributes() as $attribute ) {
 				// Global attributes are translated once, under Products > Attributes.
 				if ( ! $attribute instanceof \WC_Product_Attribute || $attribute->is_taxonomy() ) {
@@ -74,6 +74,7 @@ final class Admin {
 					"linguacart[attribute][$key][$language]",
 					/* translators: %s: attribute name */
 					sprintf( __( 'Attribute “%s”', 'linguacart-for-woocommerce' ), $attribute->get_name() ),
+					$label,
 					Translations::post( $id, Translations::attribute_field( $attribute->get_name() ), $language )
 				);
 			}
@@ -82,6 +83,7 @@ final class Admin {
 					"linguacart[alt][$image][$language]",
 					/* translators: %d: number of the product image */
 					sprintf( __( 'Alternative text, image %d', 'linguacart-for-woocommerce' ), $position + 1 ),
+					$label,
 					Translations::post( $image, 'alt', $language ),
 					0,
 					(string) get_post_meta( $image, '_wp_attachment_image_alt', true )
@@ -219,9 +221,9 @@ final class Admin {
 		return is_string( $value ) ? Translations::clean( $value, $html ? 'html' : 'text' ) : '';
 	}
 
-	private function paragraph( string $name, string $label, string $value, int $rows = 0, string $placeholder = '' ): void {
+	private function paragraph( string $name, string $label, string $language, string $value, int $rows = 0, string $placeholder = '' ): void {
 		echo '<p class="form-field"><label>' . esc_html( $label ) . '</label>';
-		$this->control( $name, $label, $value, $rows, $placeholder );
+		$this->control( $name, $label . ' (' . $language . ')', $value, $rows, $placeholder );
 		echo '</p>';
 	}
 

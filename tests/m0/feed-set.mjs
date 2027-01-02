@@ -11,6 +11,8 @@ const shot = async ( page, name, selector ) => {
 	}
 };
 
+const savedOptions = php( `$before = array(); foreach ( array( 'linguacart_product_feed', 'linguacart_feed_downloads', 'linguacart_bundle', 'linguacart_bundle_discount', 'woocommerce_coming_soon' ) as $key ) { $before[$key] = get_option( $key, null ); } echo base64_encode( wp_json_encode( $before ) );` ).trim();
+const savedFiles = php( `$u = wp_upload_dir( null, false ); $files = array(); foreach ( (array) glob( $u['basedir'] . '/linguacart-feed/*.xml*' ) as $file ) { $files[basename( $file )] = array( base64_encode( file_get_contents( $file ) ), filemtime( $file ) ); } echo base64_encode( wp_json_encode( $files ) );` ).trim();
 wp( 'linguacart', 'editions', 'setup' );
 const data = JSON.parse( php( `
 	$attribute_of = static function ( $taxonomy, $values ) {
@@ -132,6 +134,38 @@ try {
 	options( { linguacart_feed_downloads: 'yes' } );
 	check( 'unknown language: no feed', ( await get( address( 'xx' ) ) ).status === 404 );
 
+	const files = () => JSON.parse( php( `$upload = wp_upload_dir( null, false ); $files = array();
+		foreach ( (array) glob( $upload['basedir'] . '/linguacart-feed/*.xml*' ) as $file ) { $files[] = str_replace( $upload['basedir'], $upload['baseurl'], $file ); } echo wp_json_encode( $files );` ) );
+	const reachable = async ( urls ) => Promise.all( urls.map( ( url ) => get( url.replace( base, '' ) ) ) );
+	await feed( 'de' ); await feed( 'fr' );
+	const publicFiles = files();
+	check( 'built feeds can also be read at their upload addresses', publicFiles.length >= 2 && ( await reachable( publicFiles ) ).every( ( response ) => response.status === 200 && response.html.includes( '<rss' ) ) );
+	// The initial add and a later update both have to revoke static files, including unfinished builds.
+	for ( const mode of [ 'add', 'update' ] ) {
+		if ( mode === 'add' ) { php( `delete_option( 'woocommerce_coming_soon' );` ); }
+		php( `$upload = wp_upload_dir( null, false ); file_put_contents( $upload['basedir'] . '/linguacart-feed/de-old.xml.test.part', 'unfinished' ); update_option( 'woocommerce_coming_soon', 'yes' );` );
+		check( `${ mode } Coming soon: no completed or partial feed files remain`, files().length === 0 );
+		check( `${ mode } Coming soon: old upload addresses are unreachable`, ( await reachable( publicFiles ) ).every( ( response ) => response.status !== 200 ) );
+		check( `${ mode } Coming soon: feed endpoint returns no feed`, ( await feed( 'de' ) ).status === 404 );
+		options( { woocommerce_coming_soon: 'no' } );
+		check( 'reopening builds each requested language again', ( await feed( 'de' ) ).status === 200 && ( await feed( 'fr' ) ).status === 200 && files().length === 2 );
+	}
+	fresh();
+	const interrupted = php( `add_filter( 'linguacart_feed_item', static function ( $data ) { update_option( 'woocommerce_coming_soon', 'yes' ); return $data; } );
+		$method = new ReflectionMethod( LinguaCart\\Feed::class, 'file' ); echo $method->invoke( new LinguaCart\\Feed( new LinguaCart\\PolylangProvider() ), 'de' );` );
+	check( 'Coming soon during a build cannot republish its removed partial file', interrupted === '' && files().length === 0 );
+	options( { woocommerce_coming_soon: 'no' } );
+	await feed( 'de' ); await feed( 'fr' );
+
+	wp( 'plugin', 'deactivate', 'linguacart-for-woocommerce' );
+	try {
+		check( 'deactivation removes all feed files and their public addresses', files().length === 0 && ( await reachable( publicFiles ) ).every( ( response ) => response.status !== 200 ) );
+		check( 'deactivated feed endpoint publishes nothing', ! ( await get( address( 'de' ) ) ).html.includes( '<rss' ) );
+	} finally {
+		wp( 'plugin', 'activate', 'linguacart-for-woocommerce' );
+	}
+	check( 'reactivation keeps the setting and rebuilds on demand', ( await feed( 'de' ) ).status === 200 && ( await feed( 'fr' ) ).status === 200 );
+
 	check( 'every German text also for shops that say "Sie"', 'same|Bitte wählen Sie zwei verschiedene Sprachen.' === php( `$read = static fn( $locale ) => include WP_PLUGIN_DIR . "/linguacart-for-woocommerce/languages/linguacart-for-woocommerce-$locale.l10n.php";
 		echo array_keys( $read( 'de_DE' )['messages'] ) === array_keys( $read( 'de_DE_formal' )['messages'] ) ? 'same' : 'differ', '|';
 		unload_textdomain( 'linguacart-for-woocommerce' );
@@ -248,6 +282,9 @@ try {
 			}
 			$product->delete( true );
 		}` );
+	php( `foreach ( json_decode( base64_decode( '${ savedOptions }' ), true ) as $key => $value ) { if ( null === $value ) { delete_option( $key ); } else { update_option( $key, $value ); } }` );
+	php( `$u = wp_upload_dir( null, false ); $directory = $u['basedir'] . '/linguacart-feed/'; LinguaCart\\Feed::delete_files();
+		foreach ( json_decode( base64_decode( '${ savedFiles }' ), true ) as $name => list( $content, $time ) ) { wp_mkdir_p( $directory ); file_put_contents( $directory . $name, base64_decode( $content ) ); touch( $directory . $name, $time ); }` );
 	await browser.close();
 }
 done();

@@ -2,7 +2,7 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { base, wp, php, shell, seed, check, done, launch, englishAdmin } from './lib.mjs';
+import { base, wp, php, shell, seed, check, done, launch, englishAdmin, parseCsv } from './lib.mjs';
 
 const restoreLocale = englishAdmin();
 check( 'CLI and admin reports use English', php( `echo get_locale(), '|', get_user_locale( 1 );` ) === 'en_US|en_US' );
@@ -25,28 +25,7 @@ php( `update_option( 'woocommerce_checkout_privacy_policy_text', 'Datenschutz-Te
 	LinguaCart\\Details::save( ${ books.id }, 'manufacturer', '', "Testverlag & Co\\n1 rue du Test" ); LinguaCart\\Details::save( ${ books.id }, 'manufacturer', 'en', "Test & Co\\n1 Test Street" );` );
 
 // A small reader and writer of its own, so that the format is checked from outside.
-const parse = ( csv, separator = ',' ) => {
-	const rows = [ [ '' ] ];
-	let quoted = false;
-	for ( let i = csv.charCodeAt( 0 ) === 0xfeff ? 1 : 0; i < csv.length; i++ ) {
-		const row = rows.at( -1 );
-		if ( quoted ? csv[ i ] !== '"' : ! [ '"', separator, '\n' ].includes( csv[ i ] ) ) {
-			row[ row.length - 1 ] += csv[ i ];
-		} else if ( quoted && csv[ i + 1 ] === '"' ) {
-			row[ row.length - 1 ] += csv[ ++i ];
-		} else if ( csv[ i ] === '"' ) {
-			quoted = ! quoted;
-		} else if ( csv[ i ] === separator ) {
-			row.push( '' );
-		} else {
-			rows.push( [ '' ] );
-		}
-	}
-	const [ names, ...body ] = rows.filter( ( row ) => row.join( '' ) );
-	// Short names in here: en for text_en.
-	const header = names.map( ( name ) => name.replace( /^text_/, '' ) );
-	return body.map( ( row ) => Object.fromEntries( header.map( ( name, i ) => [ name, row[ i ] ] ) ) );
-};
+const parse = ( csv, separator = ',' ) => parseCsv( csv, separator ).map( ( row ) => Object.fromEntries( Object.entries( row ).map( ( [ key, value ] ) => [ key.replace( /^text_/, '' ), value ] ) ) );
 const header = [ 'type', 'id', 'field', 'reference', 'original', 'en', 'fr', 'it', 'end' ];
 const write = ( rows, { separator = ',', columns = header, end = '\n' } = {} ) => [ columns.map( ( name ) => /^[a-z]{2}$/.test( name ) && name !== 'id' ? `text_${ name }` : name ), ...rows.map( ( row ) => columns.map( ( name ) => row[ name ] ?? '' ) ) ]
 	.map( ( cells ) => cells.map( ( cell ) => `"${ String( cell ).replaceAll( '"', '""' ) }"` ).join( separator ) ).join( end ) + end;

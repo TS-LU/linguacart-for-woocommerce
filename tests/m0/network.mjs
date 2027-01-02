@@ -141,12 +141,36 @@ const added = php( 'drei', `$r = PLL()->model->languages->add( array( 'name' => 
 check( 'first language added by WP-CLI', added === 'added', added );
 on( 'drei', 'plugin', 'deactivate', 'polylang' );
 
+// Feeds are public files in each site's own upload directory, including sites without Polylang.
+const feedOptions = {};
+const feedFiles = {};
+const feedLanguage = { '': 'de', zwei: 'fr', drei: 'fr' };
+for ( const site of Object.keys( sites ) ) {
+	feedOptions[ site ] = php( site, `echo base64_encode( wp_json_encode( get_option( 'linguacart_product_feed', null ) ) ); update_option( 'linguacart_product_feed', 'yes' );` );
+	const response = await get( `/${ site ? site + '/' : '' }?linguacart_feed=${ feedLanguage[ site ] }` );
+	check( `network feed of ${ site || 'first' } is built`, response.status === 200 && response.html.includes( '<rss' ) );
+	feedFiles[ site ] = JSON.parse( php( site, `$u = wp_upload_dir( null, false ); echo wp_json_encode( array_map( static fn( $f ) => str_replace( $u[ 'basedir' ], $u[ 'baseurl' ], $f ), glob( $u[ 'basedir' ] . '/linguacart-feed/*.xml' ) ) );` ) );
+	check( `network feed of ${ site || 'first' } has its own files`, feedFiles[ site ].length > 0 && ( await Promise.all( feedFiles[ site ].map( ( url ) => get( url.replace( base, '' ) ) ) ) ).every( ( response ) => response.status === 200 ) );
+}
+
 // Switched off for the whole network, then deleted. Each shop decides on its data.
 mark();
 on( '', 'plugin', 'deactivate', plugin, '--network' );
 check( 'network deactivation: every site builds its address rules again', ! marked().length, `old rules: ${ marked().join() }` );
 const answers = await Promise.all( [ get( '/en/produkt/testbuch/' ), get( german ), get( '/produkt/testbuch/' ), get( second ) ] );
 check( 'network deactivation: no language addresses, the shops run', answers[ 0 ].status !== 200 && answers[ 1 ].status !== 200 && answers[ 2 ].status === 200 && answers[ 3 ].status === 200, answers.map( ( a ) => a.status ).join() );
+
+for ( const [ site, files ] of Object.entries( feedFiles ) ) {
+	check( `network deactivation removes static feeds of ${ site || 'first' }`, php( site, `$u = wp_upload_dir( null, false ); echo count( glob( $u[ 'basedir' ] . '/linguacart-feed/*.xml*' ) );` ) === '0'
+		&& ( await Promise.all( files.map( ( url ) => get( url.replace( base, '' ) ) ) ) ).every( ( response ) => response.status !== 200 ) );
+}
+on( '', 'plugin', 'activate', plugin, '--network' );
+for ( const site of Object.keys( sites ) ) {
+	const response = await get( `/${ site ? site + '/' : '' }?linguacart_feed=${ feedLanguage[ site ] }` );
+	check( `network reactivation rebuilds the feed of ${ site || 'first' }`, response.status === 200 && response.html.includes( '<rss' ) );
+	php( site, `$value = json_decode( base64_decode( '${ feedOptions[ site ] }' ), true ); if ( null === $value ) { delete_option( 'linguacart_product_feed' ); } else { update_option( 'linguacart_product_feed', $value ); }` );
+}
+on( '', 'plugin', 'deactivate', plugin, '--network' );
 
 const data = ( site ) => Number( php( site, `global $wpdb; echo $wpdb->get_var( "SELECT ( SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key LIKE '\\\\_linguacart\\\\_title%' ) + ( SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = 'linguacart_brand_base' )" );` ) );
 php( '', `add_post_meta( ${ simple }, '_linguacart_title_en', 'Kept' );` );

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.0 (2027-01-02)
+
+Plugin Check 2.2.0 includes runtime checks on the installed release files. Its script restores the shared test
+shop's database and files after success or failure. The test shop now targets WooCommerce 11.4.2.
+
+Switching to WooCommerce Coming soon removes all feed files, including unfinished builds. Deactivation removes
+them on the current site or every site of a network. When the shop reopens or the plugin is activated again,
+enabled feeds are rebuilt when requested. Translation fields include their language in their accessible names.
+
+Sales reports and language wishes have CSV downloads with the same permissions as the page and a nonce.
+The sales export shares the report's calculation and selected dates. Amounts, quantities and order counts stay
+separate by currency. Text cells are protected against spreadsheet formulas; signed amounts remain numbers.
+No customer data is exported.
+
+Bracketed prose such as [Neu], [Neu!], [siehe oben] and [See above] can be translated and approved. Registered
+shortcodes remain protected, including unnamed attributes. Unregistered tags are protected only with a matching
+closing tag in the same text, an explicit name=value attribute or a self-closing /].
+
 ## 0.8.0 (2027-01-02)
 
 CSV translations can be imported as drafts in the admin or with `wp linguacart translations import --drafts --apply`.

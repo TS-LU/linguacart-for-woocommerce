@@ -213,3 +213,15 @@ second request that has read the book while the first one was changing it does n
 
 - values of attributes that belong to one product are not translated, use global attributes
 - product lists link to the book, they do not name the edition
+
+## Report downloads
+
+WooCommerce > Book languages offers **Download CSV** on Sales and Wished languages. Both require the same
+`view_woocommerce_reports` capability as the page and a valid nonce. Sales use the selected From and To dates
+and the same calculations as the tables, including refunds. Each group (book language, edition or shop language)
+has a row per currency, with that currency's quantities or order counts and amounts. Do not add different groups
+together: they describe the same sales in different ways. Wishes contain the current book, language, count and
+availability shown on screen; they have no date filter because only an accumulated count is stored.
+
+Files are UTF-8 CSV with a comma separator. Text cells are protected against spreadsheet formulas, while negative
+amounts stay numeric. They contain no customer details or individual order identifiers.

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LinguaCart for WooCommerce
  * Description: One product, translated storefront, several book editions. Works with Polylang.
- * Version: 0.8.0
+ * Version: 0.9.0
  * Requires at least: 7.1
  * Requires PHP: 8.1
  * Requires Plugins: woocommerce
@@ -190,4 +190,4 @@ add_action(
 register_activation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );
 register_deactivation_hook( __FILE__, static fn( $network = false ) => linguacart_reset_rules( (bool) $network ) );
 // A feed that nobody keeps up to date must not stay online.
-register_deactivation_hook( __FILE__, array( \LinguaCart\Feed::class, 'delete_files' ) );
+register_deactivation_hook( __FILE__, array( \LinguaCart\Feed::class, 'deactivate' ) );
