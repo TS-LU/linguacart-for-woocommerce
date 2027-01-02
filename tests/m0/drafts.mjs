@@ -1,11 +1,31 @@
 // Drafts from DeepL, against a stand-in: nothing without a key, nothing in the shop before approval,
 // no translation replaced. Leaves the shop as it found it.
-import { base, wp, php, shell, check, done, launch, signIn, get, h1 } from './lib.mjs';
+import { base, wp, php, shell, check, done, launch, signIn, get, h1, englishAdmin } from './lib.mjs';
 
+const restoreLocale = englishAdmin();
+check( 'CLI and admin reports use English', php( `echo get_locale(), '|', get_user_locale( 1 );` ) === 'en_US|en_US' );
 shell( [ 'sh', '-c', 'cp /plugin/tests/m0/deepl-fake.php /var/www/html/wp-content/mu-plugins/ && rm -f /tmp/deepl.jsonl /tmp/deepl-status' ] );
+const catalog = `$p = new \\LinguaCart\\PolylangProvider(); $c = new \\LinguaCart\\Catalog( $p, new \\LinguaCart\\TextsPage( $p, new \\LinguaCart\\ShopTexts( $p ) ) );`;
+// Keep the products of earlier scripts out of the paged queue and restore their missing texts at the end.
+php( `${ catalog } $filled = array();
+	foreach ( iterator_to_array( $c->entries( true ), false ) as $e ) { foreach ( $c->missing( $e ) as $l ) { $c->save( $e, $l, 'x' ); $filled[] = array( $e, $l ); } }
+	update_option( 'drafts_test_initial', $filled, false );` );
+php( `$before = array(); foreach ( array( 'manufacturer', 'responsible', 'safety' ) as $field ) {
+	$key = LinguaCart\\Details::key( $field ); $before[ $key ] = array( get_option( $key, null ), array() );
+	foreach ( array( 'en', 'fr', 'it' ) as $l ) { $before[ $key ][1][ $l ] = LinguaCart\\ShopTexts::translation( $key, $l ); LinguaCart\\ShopTexts::save( $key, $l, '' ); }
+	update_option( $key, 'safety' === $field ? 'SAFETY-INFORMATION SHOP' : "PRIVATE-SHOP-$field" );
+} update_option( 'drafts_test_contact_defaults', $before, false );` );
 const id = Number( php( `$p = new WC_Product_Simple(); $p->set_name( 'Entwurfsbuch' ); $p->set_slug( 'entwurfsbuch' ); $p->set_regular_price( '5' );
-	$p->set_short_description( 'Kurz <strong>und</strong> gut [gallery] für {name}.' ); $p->save(); echo $p->get_id();` ) );
+	$p->set_short_description( 'Kurz <strong>und</strong> gut [gallery] für {name}. %1$s %d.' ); $p->save(); echo $p->get_id();` ) );
 php( `LinguaCart\\Translations::save_post( ${ id }, 'title', 'fr', 'Livre à la main' );` );
+const contactBook = JSON.parse( php( `$p = new WC_Product_Variable(); $p->set_name( 'Kontaktausgaben' ); $p->save();
+	$v = new WC_Product_Variation(); $v->set_parent_id( $p->get_id() ); $v->set_regular_price( '5' ); $v->save();
+	foreach ( array( ${ id }, $v->get_id() ) as $object ) {
+		LinguaCart\\Details::save( $object, 'manufacturer', '', "PRIVATE-MANUFACTURER $object\\nPerson and address" );
+		LinguaCart\\Details::save( $object, 'responsible', '', "PRIVATE-RESPONSIBLE $object\\nPerson and address" );
+		LinguaCart\\Details::save( $object, 'safety', '', "SAFETY-INFORMATION $object" );
+	}
+	echo wp_json_encode( array( $p->get_id(), $v->get_id() ) );` ) );
 const requests = () => shell( [ 'sh', '-c', 'cat /tmp/deepl.jsonl 2>/dev/null || true' ] ).split( '\n' ).filter( Boolean ).map( JSON.parse );
 const meta = ( field ) => php( `echo get_post_meta( ${ id }, '_linguacart_${ field }', true );` );
 
@@ -20,6 +40,48 @@ const row = ( field, language ) => page.locator( '#linguacart-drafts tbody tr' )
 
 await page.goto( admin );
 check( 'without a key there is no button to create drafts', 0 === await page.locator( '#linguacart-make' ).count() && 0 === requests().length );
+
+// CSV addresses and bracketed prose can be approved; real shortcode tags and attributes must stay.
+const csvBook = Number( php( `$p = new WC_Product_Simple(); $p->set_name( 'CSV [Band 1]' ); $p->set_slug( 'lc-csv-nonlatin' ); $p->set_regular_price( '5' );
+	$p->set_short_description( '[gallery] [gallery ids="1,2"] [caption]Inhalt[/caption] {name} %1$s %d' ); echo $p->save();` ) );
+const addresses = { en: 'книга', fr: 'كتاب', it: 'ספר' };
+const csvShort = '[gallery] [gallery ids="1,2"] [caption]Contenu[/caption] {name} %1$s %d';
+const csvValues = Buffer.from( JSON.stringify( { slug: addresses, title: { fr: 'CSV [tome 1]' }, short: { fr: csvShort } } ) ).toString( 'base64' );
+const csvImport = JSON.parse( php( `${ catalog }
+	$stream = fopen( '/tmp/drafts-regressions.csv', 'w' );
+	fputcsv( $stream, array( 'type', 'id', 'field', 'reference', 'original', 'text_en', 'text_fr', 'text_it', 'end' ), ',', '"', '' );
+	foreach ( json_decode( base64_decode( '${ csvValues }' ), true ) as $field => $values ) {
+		$e = $c->find( 'product', ${ csvBook }, $field );
+		fputcsv( $stream, array( 'product', ${ csvBook }, $field, $e['reference'], $e['original'], $values['en'] ?? '', $values['fr'] ?? '', $values['it'] ?? '', 'end' ), ',', '"', '' );
+	}
+	fclose( $stream );
+	echo wp_json_encode( ( new LinguaCart\\TranslationFile( $c ) )->import( '/tmp/drafts-regressions.csv', true, null, true ) );
+	unlink( '/tmp/drafts-regressions.csv' );` ) );
+check( 'CSV imports queue non-Latin addresses and bracketed texts without publishing them', csvImport.changed.length === 5 && csvImport.problems.length === 0 && php( `echo LinguaCart\\Translations::post( ${ csvBook }, 'slug', 'en' );` ) === '', JSON.stringify( csvImport ) );
+const csvRow = ( field, language ) => page.locator( '#linguacart-drafts tbody tr' ).filter( { hasText: `lc-csv-nonlatin, ${ field }, ${ language }` } );
+await page.goto( admin );
+for ( const [ language, address ] of Object.entries( addresses ) ) {
+	const line = csvRow( 'slug', language );
+	check( `CSV address ${ address } is encoded and has no placeholder warning`, await line.locator( 'textarea' ).inputValue() === encodeURIComponent( address ).toLowerCase() && await line.locator( 'p[style*="color"]' ).count() === 0 );
+}
+check( 'translated bracketed prose has no placeholder warning', await csvRow( 'title', 'fr' ).locator( 'p[style*="color"]' ).count() === 0 );
+const shortcodeId = await csvRow( 'short', 'fr' ).locator( 'input' ).getAttribute( 'value' );
+const shortcodeNonce = await page.locator( 'form:has([name="approve"]) [name="_wpnonce"]' ).inputValue();
+for ( const value of [ csvShort.replace( '[gallery] ', '' ), csvShort.replace( 'ids="1,2"', 'ids="2,3"' ), csvShort.replace( '[/caption]', '' ) ] ) {
+	await page.request.post( `${ base }/wp-admin/admin-post.php`, { form: { action: 'linguacart_review_drafts', _wpnonce: shortcodeNonce, 'take[]': shortcodeId, [ `text[${ shortcodeId }]` ]: value } } );
+	const kept = JSON.parse( php( `echo wp_json_encode( get_option( 'linguacart_drafts' )['${ shortcodeId }'] );` ) );
+	check( `CSV approval still refuses changed shortcode syntax: ${ value }`, kept.draft === value && php( `echo LinguaCart\\Translations::post( ${ csvBook }, 'short', 'fr' );` ) === '' );
+	await page.goto( admin );
+	check( 'a changed shortcode also shows the red warning', await csvRow( 'short', 'fr' ).locator( 'p[style*="color"]' ).count() === 1 );
+}
+await csvRow( 'short', 'fr' ).locator( 'textarea' ).fill( csvShort );
+await page.locator( '#linguacart-drafts input[type="checkbox"]' ).evaluateAll( ( boxes ) => boxes.forEach( ( box ) => ( box.checked = true ) ) );
+await click( '#approve' );
+for ( const [ language, address ] of Object.entries( addresses ) ) {
+	check( `CSV address ${ address } can be approved and is stored`, php( `echo LinguaCart\\Translations::post( ${ csvBook }, 'slug', '${ language }' );` ) === encodeURIComponent( address ).toLowerCase() && await csvRow( 'slug', language ).count() === 0 );
+}
+check( 'translated bracketed prose and unchanged shortcodes can be approved', php( `echo LinguaCart\\Translations::post( ${ csvBook }, 'title', 'fr' );` ) === 'CSV [tome 1]' && php( `echo LinguaCart\\Translations::post( ${ csvBook }, 'short', 'fr' );` ) === csvShort && await page.locator( '#linguacart-drafts tbody tr' ).count() === 0 );
+php( `wp_delete_post( ${ csvBook }, true );` );
 
 await page.fill( 'input[name="key"]', 'test-key:fx' );
 await click( '#save' );
@@ -39,8 +101,16 @@ for ( let run = 0; run < 30 && ! await row( 'title', 'en' ).count(); run++ ) {
 	}
 	await click( '#linguacart-make' );
 }
+// Finish this small catalog so that the edition's safety text is considered too.
+while ( await page.locator( '#linguacart-make' ).count() ) {
+	await click( '#linguacart-make' );
+}
 const sent = requests();
-check( 'the free key goes to the free host, in a header, without redirects', sent.every( ( r ) => r.url === 'https://api-free.deepl.com/v2/translate' && r.auth === 'DeepL-Auth-Key test-key:fx' && 0 === r.redirection ) );
+check( 'a key ending in :fx goes to api-free, in a header, without redirects', sent.every( ( r ) => r.url === 'https://api-free.deepl.com/v2/translate' && r.auth === 'DeepL-Auth-Key test-key:fx' && 0 === r.redirection ) );
+const sentTexts = sent.flatMap( ( r ) => r.body.text ).join( '\n' );
+check( 'product, edition and shop manufacturer and responsible person never go to DeepL', ! sentTexts.includes( 'PRIVATE-MANUFACTURER' ) && ! sentTexts.includes( 'PRIVATE-RESPONSIBLE' ) && ! sentTexts.includes( 'PRIVATE-SHOP-' ) );
+check( 'product, edition and shop safety information still go to DeepL', sentTexts.includes( `SAFETY-INFORMATION ${ id }` ) && sentTexts.includes( `SAFETY-INFORMATION ${ contactBook[1] }` ) && sentTexts.includes( 'SAFETY-INFORMATION SHOP' ) );
+check( 'the page explains which contact texts must be translated by hand or CSV', ( await page.locator( '.wrap' ).innerText() ).includes( 'Manufacturer contact and responsible person are not sent to DeepL' ) );
 check( 'the address of the shop does not go along', sent.every( ( r ) => r.agent === 'LinguaCart for WooCommerce' ) );
 check( 'from German into the languages of the shop', sent.every( ( r ) => r.body.source_lang === 'DE' && [ 'EN-GB', 'EN-US', 'FR', 'IT' ].includes( r.body.target_lang ) ) );
 const html = sent.find( ( r ) => r.body.tag_handling === 'html' && r.body.text.some( ( t ) => t.includes( 'gut' ) ) );
@@ -53,17 +123,32 @@ check( 'nothing is in the shop before approval', '' === meta( 'title_en' ) && 'E
 await row( 'title', 'en' ).locator( 'textarea' ).fill( 'Draft book, checked' );
 await row( 'title', 'en' ).locator( 'input' ).check();
 await row( 'title', 'it' ).locator( 'input' ).check();
+await row( 'short', 'en' ).locator( 'textarea' ).fill( 'Edited {name}, missing the gallery %1$s %d' );
+await row( 'short', 'en' ).locator( 'input' ).check();
 // Somebody translates by hand while the draft waits.
 php( `LinguaCart\\Translations::save_post( ${ id }, 'title', 'it', 'Libro a mano' );` );
 await click( '#approve' );
 check( 'the approved text is saved as corrected', 'Draft book, checked' === meta( 'title_en' ) );
 check( 'a translation that is there stays', 'Libro a mano' === meta( 'title_it' ) && 'Livre à la main' === meta( 'title_fr' ) );
-check( 'drafts that were not ticked wait and are not saved', 1 === await row( 'short', 'en' ).count() && '' === meta( 'short_en' ) && 0 === await row( 'title', 'en' ).count() );
+check( 'a placeholder mismatch keeps the typed DeepL draft while the other ticked text is approved', ( await page.locator( '#linguacart-drafts-result' ).innerText() ).includes( 'placeholders differ' ) && await row( 'short', 'en' ).locator( 'textarea' ).inputValue() === 'Edited {name}, missing the gallery %1$s %d' && '' === meta( 'short_en' ) && 0 === await row( 'title', 'en' ).count() );
+check( 'drafts that were not ticked wait and are not saved', 1 === await row( 'short', 'fr' ).count() && '' === meta( 'short_fr' ) );
+// Posting directly exercises the approval gate independently of the visible warning.
+const badId = await row( 'short', 'en' ).locator( 'input' ).getAttribute( 'value' );
+const reviewNonce = await page.locator( 'form:has([name="approve"]) [name="_wpnonce"]' ).inputValue();
+for ( const value of [ 'Gallery [gallery], wrong {other} %1$s %d', 'Extra [gallery] {name} {name} %1$s %d', 'Printf [gallery] {name} %s %d' ] ) {
+	await page.request.post( `${ base }/wp-admin/admin-post.php`, { form: { action: 'linguacart_review_drafts', _wpnonce: reviewNonce, 'take[]': badId, [ `text[${ badId }]` ]: value } } );
+	const kept = JSON.parse( php( `echo wp_json_encode( get_option( 'linguacart_drafts' )['${ badId }'] );` ) );
+	check( `approval refuses changed, repeated or added placeholders: ${ value }`, kept.draft === value && meta( 'short_en' ) === '' );
+}
+await page.goto( admin );
+await row( 'short', 'en' ).locator( 'textarea' ).fill( 'Checked %d {name}, %1$s with [gallery].' );
+await row( 'short', 'en' ).locator( 'input' ).check();
+await click( '#approve' );
+check( 'a corrected DeepL draft with reordered placeholders can be approved', meta( 'short_en' ) === 'Checked %d {name}, %1$s with [gallery].' && await row( 'short', 'en' ).count() === 0 );
 
 // A plain field with a placeholder, Cyrillic texts of more than 128 KiB together, one text too long on its own, and a
 // language DeepL refuses. In CI the shop holds the texts of the scripts before this one: they are filled for the time
 // being, so that the runs reach the products below.
-const catalog = `$p = new \\LinguaCart\\PolylangProvider(); $c = new \\LinguaCart\\Catalog( $p, new \\LinguaCart\\TextsPage( $p, new \\LinguaCart\\ShopTexts( $p ) ) );`;
 php( `${ catalog }
 	$filled = array();
 	foreach ( iterator_to_array( $c->entries( true ), false ) as $e ) {
@@ -113,10 +198,31 @@ for ( const [ kind, [ from, to ] ] of Object.entries( lines ) ) {
 const forms = requests().filter( ( r ) => r.body.target_lang === 'DE-CH' ).map( ( r ) => r.body.formality ).join();
 check( 'formal and informal Swiss German are told apart', 'prefer_more,prefer_less' === forms, forms );
 
+// Approval's narrower bracket comparison does not change what DeepL is allowed to translate.
+shell( [ 'rm', '-f', '/tmp/deepl.jsonl' ] );
+const protectedText = '[Band 1] [gallery] [gallery ids="1,2"] [caption]Text[/caption] {name} %1$s %d';
+const protectedBase64 = Buffer.from( protectedText ).toString( 'base64' );
+const protectedOut = JSON.parse( php( `$text = base64_decode( '${ protectedBase64 }' ); $out = array();
+	foreach ( array( 'text', 'html' ) as $kind ) { $out[] = LinguaCart\\Deepl::translate( array( $text ), LinguaCart\\Deepl::mode( $text, $kind ), 'de_DE', 'fr_FR' )[0]; }
+	echo wp_json_encode( $out );` ) );
+const protectedMarks = [ '[Band 1]', '[gallery]', '[gallery ids="1,2"]', '[caption]', '[/caption]', '{name}', '%1$s', '%d' ];
+check( 'DeepL still protects all bracketed texts, shortcode attributes, closing tags and placeholders', requests().length === 2 && requests().every( ( r ) => protectedMarks.every( ( mark ) => r.body.text[0].includes( `<span translate="no" data-linguacart="">${ mark }</span>` ) ) ) );
+check( 'DeepL releases protected syntax unchanged in plain and HTML fields', protectedOut.every( ( value ) => value === `[FR] ${ protectedText }` ), JSON.stringify( protectedOut ) );
+
 await click( '#remove' );
 check( 'the key can be removed', '' === php( `echo get_option( 'linguacart_deepl_key', '' );` ) );
 
 await browser.close();
-php( `wp_delete_post( ${ id }, true ); delete_option( 'linguacart_drafts' );` );
+php( `${ catalog }
+	foreach ( get_option( 'drafts_test_contact_defaults' ) as $key => list( $original, $translations ) ) {
+		if ( null === $original ) { delete_option( $key ); } else { update_option( $key, $original ); }
+		foreach ( $translations as $l => $text ) { LinguaCart\\ShopTexts::save( $key, $l, $text ); }
+	}
+	delete_option( 'drafts_test_contact_defaults' );
+	foreach ( get_option( 'drafts_test_initial' ) as list( $e, $l ) ) { $c->save( $e, $l, '' ); }
+	delete_option( 'drafts_test_initial' );
+	foreach ( array( ${ [ id, ...contactBook ].join( ',' ) } ) as $id ) { wp_delete_post( $id, true ); }
+	delete_option( 'linguacart_drafts' );` );
 shell( [ 'sh', '-c', 'rm -f /var/www/html/wp-content/mu-plugins/deepl-fake.php /tmp/deepl.jsonl /tmp/deepl-refuse' ] );
+restoreLocale();
 done();

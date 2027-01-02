@@ -2,6 +2,8 @@
 // All books, orders and attributes belong to this check and are removed even after a failure.
 import { php, check, done } from './lib.mjs';
 
+// Opt-in reproductions for the two deferred findings documented in docs/later.md. These still fail.
+const pendingStock = process.env.KNOWN_STOCK_LIMITS === '1';
 const results = JSON.parse( php( String.raw`
 use LinguaCart\Conversion;
 use LinguaCart\EditionPrices;
@@ -270,6 +272,92 @@ try {
 		} catch ( Throwable $e ) {
 			$report( "$name: operations finish", false, get_class( $e ) . ': ' . $e->getMessage() );
 		}
+	}
+
+	try {
+		$id = $book( 'Failed printed order with backorders' );
+		$p = $fresh( $id );
+		$p->set_stock_quantity( 1 );
+		$p->set_backorders( 'yes' );
+		$p->set_low_stock_amount( 7 );
+		$p->save();
+		$o = wc_create_order();
+		$orders[] = $o->get_id();
+		$item = $o->add_product( $fresh( $id ), 2 );
+		$o->calculate_totals( false );
+		$o->set_status( 'failed' );
+		$o->set_date_created( time() - 60 * DAY_IN_SECONDS );
+		$o->set_date_modified( time() - 40 * DAY_IN_SECONDS );
+		$o->save();
+		$edition = Conversion::convert( $id, $terms, true );
+		$product = ( new WC_Order_Item_Product( $item ) )->get_product();
+		$controller = new Automattic\WooCommerce\StoreApi\Utilities\OrderController();
+		$error = $controller->get_failed_order_stock_error( $o->get_id() );
+		$report( 'failed printed order: Store API accepts two with stock one and edition backorders', null === $error && wc_get_order( $o->get_id() )->needs_payment(), $error );
+		$report( 'failed printed order: classic pay-for-order stock checks accept edition backorders', $product->is_in_stock() && $product->backorders_allowed() && $product->has_enough_stock( 2 ), array( $product->get_stock_quantity(), $product->get_backorders() ) );
+		$report( 'failed printed order: stock status and low-stock threshold come from the edition', $product->get_stock_status() === $fresh( $edition )->get_stock_status() && 7 === (int) $product->get_low_stock_amount(), array( $product->get_stock_status(), $product->get_low_stock_amount() ) );
+		$v = $fresh( $edition );
+		$v->set_backorders( 'no' );
+		$v->set_stock_quantity( 0 );
+		$v->save();
+		$product = ( new WC_Order_Item_Product( $item ) )->get_product();
+		$report( 'failed printed order: later edition stock status also reaches the old line', ! $product->is_in_stock() && 'outofstock' === $product->get_stock_status() && 'no' === $product->get_backorders(), array( $product->get_stock_status(), $product->get_backorders() ) );
+	} catch ( Throwable $e ) {
+		$report( 'failed printed order: operations finish', false, get_class( $e ) . ': ' . $e->getMessage() );
+	}
+
+	try {
+		$id = $book( 'Stock management moved back to the book' );
+		$edition = Conversion::convert( $id, $terms );
+		$v = $fresh( $edition );
+		$v->set_manage_stock( false );
+		$v->save();
+		$p = $fresh( $id );
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( 3 );
+		$p->save();
+		Conversion::restore( $id );
+		$report( 'restore: stock moved to the book stays three instead of reverting to twelve', $stock( $id ) === array( 'simple', true, 3 ), $stock( $id ) );
+	} catch ( Throwable $e ) {
+		$report( 'restore after stock owner change: operations finish', false, get_class( $e ) . ': ' . $e->getMessage() );
+	}
+
+	if ( ${ pendingStock ? 'true' : 'false' } ) {
+		// b: WooCommerce reloads by book ID for both the threshold and the warning product.
+		$id = $book( 'Deferred edition stock warnings' );
+		$o = wc_create_order();
+		$orders[] = $o->get_id();
+		$item = $o->add_product( $fresh( $id ), 4 );
+		$o->calculate_totals( false );
+		$o->update_status( 'failed' );
+		$edition = Conversion::convert( $id, $terms, true );
+		$v = $fresh( $edition ); $v->set_low_stock_amount( 9 ); $v->save();
+		$warnings = array();
+		$warn = static function ( $p ) use ( &$warnings ): void { $warnings[] = $p->get_id(); };
+		add_action( 'woocommerce_low_stock', $warn );
+		add_action( 'woocommerce_no_stock', $warn );
+		try {
+			$o->update_status( 'processing' );
+			$report( 'DEFERRED b: the edition threshold triggers an edition low-stock warning', in_array( $edition, $warnings, true ), $warnings );
+			$warnings = array();
+			$i = new WC_Order_Item_Product( $item ); $i->set_quantity( 12 ); wc_maybe_adjust_line_item_product_stock( $i ); $i->save();
+			$report( 'DEFERRED b: the out-of-stock warning identifies the edition', in_array( $edition, $warnings, true ) && ! in_array( $id, $warnings, true ), $warnings );
+		} finally {
+			remove_action( 'woocommerce_low_stock', $warn );
+			remove_action( 'woocommerce_no_stock', $warn );
+		}
+		// c: a legacy interrupted state has an edition, but has not stored its ID yet.
+		$id = $book( 'Deferred interrupted stock return' );
+		$o = wc_create_order(); $orders[] = $o->get_id();
+		$item = $o->add_product( $fresh( $id ), 4 ); $o->calculate_totals( false ); $o->update_status( 'completed' );
+		$edition = Conversion::convert( $id, $terms );
+		$backup = get_post_meta( $id, Conversion::BACKUP, true );
+		$backup['complete'] = false; $backup['edition'] = 0;
+		$wpdb->update( $wpdb->postmeta, array( 'meta_value' => serialize( $backup ) ), array( 'post_id' => $id, 'meta_key' => Conversion::BACKUP ) );
+		$fresh( $id );
+		$o->update_status( 'cancelled' );
+		Conversion::restore( $id );
+		$report( 'DEFERRED c: cancellation during an interrupted conversion returns all twelve', $stock( $id ) === array( 'simple', true, 12 ), array( $stock( $id ), $line( $item ) ) );
 	}
 
 	try {

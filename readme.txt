@@ -4,7 +4,7 @@ Tags: woocommerce, multilingual, books, translation, ebooks
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.7.1
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ LinguaCart is for shops that sell in several languages without keeping a copy of
 * A translated slug per language for products, categories, tags, brands and attribute values. Replaced addresses redirect.
 * Translations are entered on the product, category, tag, brand or attribute. A missing one shows the default language. Search engines are kept away from pages that are not translated.
 * Cart, checkout and account stay in the language of the page. Customer emails are in the language of the order.
-* All translations can be exported to one CSV file and imported again. A list shows which texts lack one.
+* All translations can be exported to one CSV file and imported directly or as drafts for approval. Draft imports need no DeepL key. A list shows which texts lack a translation.
 * If you enter the key of your DeepL account, missing texts can be drafted by DeepL, to be reviewed and approved.
 
 **Book editions**
@@ -74,6 +74,14 @@ Yes. The translated storefront works for all products. Leave the settings for bo
 
 Yes, under Products > Book editions, or with WP-CLI: `wp linguacart editions convert`. A dry run shows what would happen before anything changes, and a product can be turned back as long as no edition was ordered. Make a backup of the database first.
 
+= Can I review CSV translations before publishing them? =
+
+Yes. Under Products > Translations, tick "Import as drafts for review" and "Save the translations", or use `wp linguacart translations import translations.csv --drafts --apply`. Without the save option the file is only checked. Approve them under Products > Translation drafts, without needing a DeepL key. Existing translations and waiting drafts stay; conflicts and refused texts are reported. Up to 200 drafts can wait. CSV imports also refuse additions that would put the waiting texts over 1 MiB. Approve a batch, then import the same file again to take the remaining texts. Review is paged to keep forms small. Texts too large for review are refused and named; import them directly or translate by hand.
+
+Approval checks edit rights and cleans the text again. A changed original or a translation entered meanwhile discards the draft. Different placeholders prevent approval: the edited draft stays waiting with an explanation, while other valid ticked drafts save.
+
+Address drafts can use non-Latin scripts and are exempt from the placeholder comparison. Bracketed prose such as [Band 1] can be translated; shortcode tags and attributes must stay unchanged.
+
 = Which addresses does Polylang have to use? =
 
 The language as a directory, for example /en/, and none for the default language. Subdomains and separate domains are not supported.
@@ -106,7 +114,7 @@ Only if you enter one. It applies while two languages of one book are in the car
 
 LinguaCart can ask DeepL, a translation service of DeepL SE in Germany, for drafts of missing translations. This is switched off as installed: nothing is sent until you have entered the API key of your own DeepL account under Products > Translation drafts.
 
-**What is sent, and when:** only when you press "Create drafts". The original texts of up to 50 missing translations go to DeepL with the codes of the two languages and your key, from your server to api.deepl.com, or to api-free.deepl.com with a key of the free plan. These are texts of your shop: names, descriptions, image and attribute texts and your shop texts, also those of products that are not published yet. No customer, order or visitor data and not the address of your shop is sent; DeepL sees the IP address of your server. DeepL counts the characters against your plan and may charge for them.
+**What is sent, and when:** only when you press "Create drafts". The original texts of up to 50 missing translations go to DeepL with the codes of the two languages and your key. A key ending in ":fx" uses api-free.deepl.com; every other key uses api.deepl.com. These are texts of your shop: names, descriptions, image, category and attribute texts and your shop texts, including delivery time and safety information, also those of products that are not published yet. Manufacturer contact and responsible person are excluded because they can contain people's names and addresses; translate them by hand or by CSV, including as drafts. No customer, order or visitor data and not the address of your shop is sent; DeepL sees the IP address of your server. CSV imports, review and approval send nothing to DeepL. DeepL counts the characters against your plan and may charge for them. Its free plan for new customers is called Developer.
 
 [Terms of DeepL](https://www.deepl.com/pro-license), [privacy policy of DeepL](https://www.deepl.com/privacy). What DeepL may do with the texts depends on your plan; please read the terms for it.
 
@@ -120,6 +128,14 @@ LinguaCart can ask DeepL, a translation service of DeepL SE in Germany, for draf
 6. The book on a phone.
 
 == Changelog ==
+
+= 0.8.0 =
+* CSV import as drafts in the admin and with --drafts on the command line, without a DeepL key. Existing translations and drafts stay, limits and conflicts are reported, and review forms are paged.
+* Placeholder mismatches prevent approval and keep the edited draft; other valid selected drafts save.
+* Non-Latin address drafts and translated bracketed prose can be approved. Shortcode tags and attributes remain protected.
+* Translation and draft pages, including CSV and DeepL messages, are translated into German (informal and formal), French and Italian.
+* Manufacturer contact and responsible person are excluded from DeepL. Hand and CSV translation remain available; safety information still goes to DeepL.
+* Failed printed-book orders retain edition backorder rules after conversion. Restoring keeps stock currently managed on the book. Stock warnings and stock returns during conversion remain known limits; see docs/later.md.
 
 = 0.7.1 =
 * Orders placed before a book was converted into editions return stock to the edition when refunded with restocking or cancelled, also for books converted with an earlier version.

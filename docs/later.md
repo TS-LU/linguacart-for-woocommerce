@@ -1,6 +1,6 @@
 # Known limits, for later versions
 
-None of these loses data. They are candidates for 1.x, in no order.
+Candidates for later work, in no order. The stock handoff below can lose a stock return.
 
 **Search and lists**
 
@@ -37,6 +37,18 @@ None of these loses data. They are candidates for 1.x, in no order.
 
 **Editions**
 
+- Stock warnings for orders placed before conversion still reload the book ID in WooCommerce, so warnings name the
+  book and use its low-stock threshold instead of the edition's. Returning the edition as the order product would
+  change product identity used for files and existing order integrations. Replacing the notification flow without
+  duplicate warnings needs a separate change; 0.8.0 only forwards the stock properties on the existing order product.
+- A return of stock during an interrupted or running conversion can be lost before the first edition ID is saved.
+  Reproduction: sell four of twelve, convert, model `complete=false, edition=0`, cancel the original order, then
+  restore: eight remain instead of twelve. Saving the edition ID earlier alone leaves windows before its creation
+  and while stock ownership changes; guessing an edition or replaying returns risks booking stock twice. This needs
+  a coordinated handoff with WooCommerce's stock writes and order markers, rather than a local retry. Avoid cancelling
+  or restocking old orders during conversion; recover an interrupted conversion before changing those orders.
+  `KNOWN_STOCK_LIMITS=1 node tests/m0/conversion-stock.mjs` includes failing reproductions of both deferred findings
+  against the test shop. The normal run covers the fixes and leaves these reproductions off.
 - the block "Add to cart with options" shows no delivery time next to the button. Tab, cart and checkout do
 - pre-orders are known from YITH Pre-Order. Other plugins can use the filter `linguacart_preorder_date`
 

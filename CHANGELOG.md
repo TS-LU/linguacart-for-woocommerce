@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 (2027-01-02)
+
+CSV translations can be imported as drafts in the admin or with `wp linguacart translations import --drafts --apply`.
+They share the DeepL review page and need no key. Existing translations and waiting drafts stay; refused texts and
+the 200-draft queue limit are reported. Review forms are paged by field count and text size.
+
+Drafts with different placeholders cannot be approved. Edited text stays waiting for correction while other valid
+selected drafts save. Manufacturer contact and responsible person are excluded from DeepL, but remain translatable
+by hand and CSV. Safety information still goes to DeepL when drafts are requested.
+
+CSV address drafts in non-Latin scripts can be approved. Bracketed prose can be translated while shortcode tags and
+attributes remain protected. The translation and draft pages, including CSV and DeepL messages, are available in
+German (informal and formal), French and Italian.
+
+Old failed printed-book orders keep the edition's backorder rules and can still be paid after conversion. Restoring
+a book whose stock management was moved back to the book keeps that current stock. Warning attribution and stock
+returns during conversion remain deferred, with reproductions and reasons in [docs/later.md](docs/later.md).
+
 ## 0.7.1 (2027-01-02)
 
 Orders placed before a book was converted into editions return stock to the edition when refunded with restocking

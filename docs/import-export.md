@@ -46,12 +46,37 @@ Not in the file: the terms and privacy page per language, which are pages and no
 
 It needs the right to manage WooCommerce, and for each text the right to edit its product, image or term.
 
+## Importing as drafts
+
+Tick "Import as drafts for review" under Products > Translations, together with "Save the translations" to save
+them. Without the save checkbox this is a preview. On the command line use `--drafts`, with `--apply` to save.
+Nothing in the shop changes until approval under Products > Translation drafts. No DeepL key or request is needed.
+The drafts wait in the same place as DeepL drafts and use the same approval and discard rules.
+
+Existing translations are kept, counted and named, even when the file contains a different text. A waiting draft is
+also kept and the conflicting row and language are reported. Missing or changed originals cannot become CSV drafts:
+export again first. The same cleaning, reference checks and edit rights as for direct import apply. Approval checks
+the rights and cleaning again, discards a draft if its original changed or a translation was entered meanwhile, and
+refuses it if its placeholders differ. A placeholder refusal keeps the edited draft; other valid ticked drafts save.
+Manufacturer contact and responsible person can be imported directly or as drafts, although DeepL does not receive them.
+
+The queue holds at most 200 texts, shared with DeepL. Every excess text is refused and named; nothing is silently
+dropped. Approve a batch, then import the same file again: approved translations stay and free places take more texts.
+CSV imports also stop adding texts when the waiting texts would exceed 1 MiB, to keep storage workable. Those texts
+are reported too and can be imported after reviewing a batch. Discarded drafts can be imported again too.
+A CSV text too large for a review form is refused with its row and language;
+translate it by hand or import it directly. The review form has at most 20 texts per page, fewer for long texts or low
+server limits. The admin import report counts all results and shows up to 200 messages of each kind; the command line
+prints every row and language, and exits with an error if any texts could not be queued, even if others were saved.
+
 ## On the command line
 
 ```sh
 wp linguacart translations export translations.csv                  # --missing, --separator=semicolon
 wp linguacart translations import translations.csv                  # shows what would change
 wp linguacart translations import translations.csv --apply
+wp linguacart translations import translations.csv --drafts          # preview drafts
+wp linguacart translations import translations.csv --drafts --apply  # save drafts for review
 ```
 
 Use it for large shops: the page in the admin has to finish within the time and upload limits of the server.

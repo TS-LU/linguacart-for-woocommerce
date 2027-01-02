@@ -50,21 +50,33 @@ final class TranslationsCli {
 	 *
 	 * [--apply]
 	 * : Save the translations.
+	 *
+	 * [--drafts]
+	 * : Queue missing translations for review instead of publishing them. Needs --apply to save.
 	 */
 	public function import( array $files, array $options ): void {
-		$apply = isset( $options['apply'] );
+		$apply  = isset( $options['apply'] );
+		$drafts = isset( $options['drafts'] );
 		try {
-			$result = ( new TranslationFile( $this->catalog ) )->import( $files[0], $apply );
+			$result = ( new TranslationFile( $this->catalog ) )->import( $files[0], $apply, null, $drafts );
 		} catch ( \RuntimeException $error ) {
 			\WP_CLI::error( wp_specialchars_decode( $error->getMessage(), ENT_QUOTES ) );
 		}
 		foreach ( $result['changed'] as $line ) {
-			\WP_CLI::log( ( $apply ? 'Saved: row ' : 'New or changed: row ' ) . $line );
+			if ( $drafts ) {
+				/* translators: %s: row number, text and language */
+				\WP_CLI::log( sprintf( $apply ? __( 'Draft saved: row %s', 'linguacart-for-woocommerce' ) : __( 'New draft: row %s', 'linguacart-for-woocommerce' ), $line ) );
+			} else {
+				\WP_CLI::log( ( $apply ? 'Saved: row ' : 'New or changed: row ' ) . $line );
+			}
 		}
 		foreach ( array_merge( $result['problems'], $result['notes'] ) as $line ) {
 			\WP_CLI::warning( $line );
 		}
-		$summary = count( $result['changed'] ) . ( $apply ? ' saved, ' : ' new or changed, ' ) . $result['unchanged'] . ' already there, ' . count( $result['problems'] ) . ' rows not used.';
+		$summary = $drafts
+			/* translators: 1: number of drafts, 2: number of existing translations, 3: number of refused rows or texts */
+			? sprintf( $apply ? __( '%1$d drafts saved, %2$d already there, %3$d rows or texts not used.', 'linguacart-for-woocommerce' ) : __( '%1$d new drafts, %2$d already there, %3$d rows or texts not used.', 'linguacart-for-woocommerce' ), count( $result['changed'] ), $result['unchanged'], count( $result['problems'] ) )
+			: count( $result['changed'] ) . ( $apply ? ' saved, ' : ' new or changed, ' ) . $result['unchanged'] . ' already there, ' . count( $result['problems'] ) . ' rows not used.';
 		if ( $result['problems'] ) {
 			\WP_CLI::error( $summary );
 		}

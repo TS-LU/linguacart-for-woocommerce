@@ -13,6 +13,17 @@ export const shell = ( command ) => {
 };
 export const wp = ( ...args ) => shell( [ 'wp', '--allow-root', '--path=/var/www/html', ...args ] );
 export const php = ( code ) => wp( 'eval', code );
+// Import/review messages have language packs too. Keep report assertions in English and restore both settings.
+export const englishAdmin = () => {
+	// An anonymous WP-CLI process rejects en_US as an installed site language. The empty option means English.
+	const before = php( `echo base64_encode( wp_json_encode( array( get_option( 'WPLANG', '' ), get_user_meta( 1, 'locale', true ) ) ) ); update_option( 'WPLANG', '' ); update_user_meta( 1, 'locale', 'en_US' );` ).trim();
+	const restore = () => {
+		php( `list( $site, $user ) = json_decode( base64_decode( '${ before }' ), true ); update_option( 'WPLANG', $site ); if ( '' === $user ) { delete_user_meta( 1, 'locale' ); } else { update_user_meta( 1, 'locale', $user ); }` );
+		process.removeListener( 'exit', restore );
+	};
+	process.once( 'exit', restore );
+	return restore;
+};
 // wp-config.php defines the constant twice, and "wp config set" changes only the second place, which has no effect.
 export const debug = ( on ) => shell( [ 'sed', '-i', `s/define( 'WP_DEBUG', ${ ! on } );/define( 'WP_DEBUG', ${ on } );/`, '/var/www/html/wp-config.php' ] );
 export const seed = () => JSON.parse( shell( [ 'cat', '/tmp/seed.json' ] ) );

@@ -40,7 +40,7 @@ final class TranslationFile {
 	 * @return array{changed: string[], unchanged: int, problems: string[], notes: string[]}
 	 * @throws \RuntimeException Where the file cannot be used at all.
 	 */
-	public function import( string $path, bool $apply, ?callable $may = null ): array {
+	public function import( string $path, bool $apply, ?callable $may = null, bool $drafts = false ): array {
 		$result  = array(
 			'changed'   => array(),
 			'unchanged' => 0,
@@ -85,10 +85,19 @@ final class TranslationFile {
 				if ( '' === trim( $cells[ self::LANGUAGE . $language ] ?? '' ) ) {
 					continue;
 				}
+				if ( $drafts && '' !== $entry['translations'][ $language ] ) {
+					++$result['unchanged'];
+					/* translators: %s: row number, text and language */
+					$result['notes'][] = sprintf( __( 'Row %s: a translation already exists and is kept. No draft is made.', 'linguacart-for-woocommerce' ), "$where: $language" );
+					continue;
+				}
 				$value = Translations::clean( $cells[ self::LANGUAGE . $language ], $entry['kind'] );
 				if ( '' === $value ) {
 					/* translators: 1: row number and content, 2: language */
 					$result['problems'][] = sprintf( __( 'Row %1$s: nothing is left of the text in "%2$s" without the markup that is not allowed.', 'linguacart-for-woocommerce' ), $where, $language );
+				} elseif ( $drafts && ( ! isset( $cells['original'] ) || self::words( $cells['original'] ) !== self::words( $entry['original'] ) ) ) {
+					/* translators: %s: row number, text and language */
+					$result['problems'][] = sprintf( __( 'Row %s: the original is missing or has changed. Export it again before importing a draft.', 'linguacart-for-woocommerce' ), "$where: $language" );
 				} elseif ( self::lines( $value ) === self::lines( $entry['translations'][ $language ] ) ) {
 					++$result['unchanged'];
 				} else {
@@ -99,6 +108,12 @@ final class TranslationFile {
 				/* translators: %s: row number and content */
 				$result['notes'][] = sprintf( __( 'Row %s: the original has changed since the file was made. Please check the translation.', 'linguacart-for-woocommerce' ), $where );
 			}
+		}
+		if ( $drafts ) {
+			$queued             = DraftsPage::import( $changes, $apply );
+			$result['changed']  = $queued['changed'];
+			$result['problems'] = array_merge( $result['problems'], $queued['problems'] );
+			return $result;
 		}
 		foreach ( $changes as list( $entry, $language, $value, $label ) ) {
 			if ( $apply ) {

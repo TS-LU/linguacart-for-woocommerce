@@ -67,7 +67,7 @@ await admin.request.post( `${ base }/wp-login.php`, { form: { log: 'admin', pwd:
 const office = await admin.newPage();
 await office.goto( `${ base }/wp-admin/post.php?post=${ books.lighthouse.id }&action=edit` );
 await tidy( office );
-await office.locator( '.product_data_tabs a', { hasText: 'Translations' } ).click();
+await office.locator( '.linguacart_tab a' ).click();
 await office.locator( '#woocommerce-product-data' ).evaluate( ( box ) => window.scrollTo( 0, box.getBoundingClientRect().top + window.scrollY - 60 ) );
 await shot( office, 3 );
 await office.goto( `${ base }/wp-admin/edit.php?post_type=product&page=linguacart-translations` );

@@ -2,8 +2,21 @@
 import { writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { base, wp, php, shell, seed, check, done, launch } from './lib.mjs';
+import { base, wp, php, shell, seed, check, done, launch, englishAdmin } from './lib.mjs';
 
+const restoreLocale = englishAdmin();
+check( 'CLI and admin reports use English', php( `echo get_locale(), '|', get_user_locale( 1 );` ) === 'en_US|en_US' );
+const pageMessages = [ ...new Set( [ 'DraftsPage', 'TranslationsPage', 'TranslationFile', 'Deepl' ].flatMap( ( name ) =>
+	[ ...readFileSync( new URL( `../../src/${ name }.php`, import.meta.url ), 'utf8' ).matchAll( /(?:__|esc_html__|esc_attr__|_x|esc_html_x|esc_attr_x)\(\s*'((?:\\.|[^'\\])*)'\s*,\s*(?:'((?:\\.|[^'\\])*)'\s*,\s*)?'linguacart-for-woocommerce'/g ) ].map( ( [ , text, context ] ) => ( context ? `${ context }\x04${ text }` : text ).replaceAll( "\\'", "'" ) )
+) ) ];
+const packs = JSON.parse( php( `$out = array(); foreach ( array( 'de_DE', 'de_DE_formal', 'fr_FR', 'it_IT' ) as $locale ) {
+	$pack = require '/plugin/languages/linguacart-for-woocommerce-' . $locale . '.l10n.php'; $out[ $locale ] = $pack['messages'];
+} echo wp_json_encode( $out );` ) );
+for ( const [ locale, messages ] of Object.entries( packs ) ) {
+	const missing = pageMessages.filter( ( text ) => ! messages[ text ] );
+	check( `${ locale }: all translation page, CSV and DeepL messages are translated`, missing.length === 0, missing.join( '\n' ) );
+	check( `${ locale }: shared admin labels are translated only in the translation pages`, [ 'Missing', 'Translations', 'You are not allowed to do this.' ].every( ( text ) => ! Object.hasOwn( messages, text ) && !! messages[ `translation pages\x04${ text }` ] ) );
+}
 wp( 'linguacart', 'editions', 'setup' );
 const books = JSON.parse( wp( 'eval-file', '/plugin/tests/m0/seed-printed.php' ) );
 const { book, category, brand, simple } = seed();
@@ -159,6 +172,48 @@ check( 'export: images of categories, and others that have a translation', pictu
 php( `delete_term_meta( ${ category }, 'thumbnail_id' ); foreach ( array( ${ pictures.join() } ) as $id ) { wp_delete_attachment( $id, true ); }` );
 check( 'originals, prices and settings are untouched', originals() === untouched );
 
+// Draft imports share the DeepL queue, but need no key and never publish or replace a text.
+const draftBook = Number( php( `$p = new WC_Product_Simple(); $p->set_name( 'CSV {edition}' ); $p->set_slug( 'lc-csv-drafts' ); $p->set_regular_price( '5' );
+	$p->set_short_description( 'Kurz {name}' ); $p->set_description( 'Original long' ); $p->save();
+	LinguaCart\\Translations::save_post( $p->get_id(), 'title', 'fr', 'Titre existant' );
+	foreach ( array( 'manufacturer', 'responsible', 'safety' ) as $field ) { LinguaCart\\Details::save( $p->get_id(), $field, '', "Original $field\\nAdresse" ); }
+	echo $p->get_id();` ) );
+const draftRows = parse( wp( 'linguacart', 'translations', 'export' ) ).filter( ( r ) => r.type === 'product' && r.id === String( draftBook ) );
+const draftRow = ( field, en ) => ( { ...draftRows.find( ( r ) => r.field === field ), en, fr: '', it: '' } );
+const draftFile = write( [
+	{ ...draftRow( 'title', '<b>CSV book</b> {edition}' ), fr: 'Do not replace' },
+	draftRow( 'short', '<strong>Short</strong> {name}<script>bad()</script>' ),
+	draftRow( 'long', 'Long draft' ),
+	... [ 'manufacturer', 'responsible', 'safety' ].map( ( field ) => draftRow( `detail_${ field }`, `Translated ${ field }\nAddress` ) ),
+] );
+const waiting = () => JSON.parse( php( `echo wp_json_encode( array_values( get_option( 'linguacart_drafts', array() ) ) );` ) );
+const previewDrafts = load( draftFile, '--drafts' );
+check( 'CSV drafts: a dry run names existing translations and saves nothing without a key', previewDrafts.ok && previewDrafts.out.includes( '6 new drafts' ) && previewDrafts.out.includes( 'title): fr' ) && previewDrafts.out.includes( 'already exists' ) && waiting().length === 0 && meta( draftBook, 'title_en' ) === '', previewDrafts.out );
+const importedDrafts = load( draftFile, '--drafts', '--apply' );
+check( 'CSV drafts: all kinds of text, including personal contact fields, wait without changing the shop', importedDrafts.ok && importedDrafts.out.includes( '6 drafts saved' ) && waiting().length === 6 && waiting().find( ( d ) => d.field === 'title' ).draft === 'CSV book {edition}' && ! waiting().find( ( d ) => d.field === 'short' ).draft.includes( '<script' ) && meta( draftBook, 'title_en' ) === '' && meta( draftBook, 'title_fr' ) === 'Titre existant', importedDrafts.out );
+const collision = load( draftFile.replace( 'CSV book', 'Replacement' ), '--drafts', '--apply' );
+check( 'CSV drafts: an existing waiting draft is named and never overwritten', ! collision.ok && collision.out.includes( 'draft is already waiting' ) && waiting().find( ( d ) => d.field === 'title' ).draft === 'CSV book {edition}', collision.out );
+const oldDraft = load( write( [ { ...draftRow( 'title', 'Old {edition}' ), original: 'Old source' } ] ), '--drafts', '--apply' );
+check( 'CSV drafts: a changed original is refused before queuing', ! oldDraft.ok && oldDraft.out.includes( 'original is missing or has changed' ) && waiting().length === 6, oldDraft.out );
+const missingOriginal = load( write( [ draftRow( 'title', 'Missing source {edition}' ) ], { columns: header.filter( ( name ) => name !== 'original' ) } ), '--drafts', '--apply' );
+check( 'CSV drafts: the original column is required for safe review', ! missingOriginal.ok && missingOriginal.out.includes( 'original is missing or has changed' ) && waiting().length === 6, missingOriginal.out );
+const tooLargeDraft = load( write( [ { ...draftRow( 'title', '' ), it: 'X'.repeat( 300000 ) } ] ), '--drafts', '--apply' );
+check( 'CSV drafts: a text too large for review is refused and named instead of being lost', ! tooLargeDraft.ok && tooLargeDraft.out.includes( 'too large for the review form' ) && tooLargeDraft.out.includes( 'title): it' ) && waiting().length === 6, tooLargeDraft.out );
+const damagedDraft = load( draftFile.slice( 0, -4 ), '--drafts', '--apply' );
+check( 'CSV drafts: damage anywhere leaves the entire queue alone', ! damagedDraft.ok && damagedDraft.out.includes( 'damaged' ) && waiting().length === 6, damagedDraft.out );
+place( draftFile );
+const deniedDraft = JSON.parse( php( `$p = LinguaCart\\Plugin::$provider; $c = new LinguaCart\\Catalog( $p, new LinguaCart\\TextsPage( $p, LinguaCart\\Plugin::$texts ) );
+	echo wp_json_encode( ( new LinguaCart\\TranslationFile( $c ) )->import( '${ file }', true, static fn() => false, true ) );` ) );
+check( 'CSV drafts: the same per-entry permission callback as direct import is enforced', deniedDraft.changed.length === 0 && deniedDraft.problems.length === 6 && deniedDraft.problems.every( ( p ) => p.includes( 'not allowed' ) ) && waiting().length === 6, JSON.stringify( deniedDraft ) );
+const large = 'Z'.repeat( 200000 );
+const storageResult = load( write( [
+	{ ...draftRow( 'title', '' ), it: large },
+	{ ...draftRow( 'short', '' ), fr: large, it: large },
+	{ ...draftRow( 'long', '' ), fr: large, it: large },
+	{ ...draftRow( 'detail_manufacturer', '' ), fr: large },
+] ), '--drafts', '--apply' );
+check( 'CSV drafts: long imports also respect the storage budget and name the refused text', ! storageResult.ok && storageResult.out.includes( '5 drafts saved' ) && storageResult.out.includes( 'storage limit' ) && storageResult.out.includes( 'detail_manufacturer): fr' ) && waiting().length === 11, storageResult.out.slice( -1800 ) );
+php( `delete_option( 'linguacart_drafts' );` );
 // The admin page.
 const browser = await launch();
 const context = await browser.newContext( { viewport: { width: 1366, height: 900 } } );
@@ -175,11 +230,14 @@ if ( process.env.SHOTS ) {
 }
 const [ download ] = await Promise.all( [ page.waitForEvent( 'download' ), page.click( '[name="linguacart-export"]' ) ] );
 check( 'admin: the download is the export of the command line', readFileSync( await download.path(), 'utf8' ) === wp( 'linguacart', 'translations', 'export' ) && /^linguacart-translations-.*\.csv$/.test( download.suggestedFilename() ), download.suggestedFilename() );
-const upload = async ( body, apply ) => {
+const upload = async ( body, apply, drafts = false ) => {
 	await page.goto( address );
 	await page.setInputFiles( '[name="file"]', { name: 'translations.csv', mimeType: 'text/csv', buffer: Buffer.from( body ) } );
 	if ( apply ) {
 		await page.check( '[name="apply"]' );
+	}
+	if ( drafts ) {
+		await page.check( '[name="drafts"]' );
 	}
 	await Promise.all( [ page.waitForEvent( 'load' ), page.click( '[name="linguacart-import"]' ) ] );
 	return page.locator( '#linguacart-import-result' ).innerText();
@@ -191,21 +249,88 @@ const saved = await upload( write( [ heftRow ] ), true );
 check( 'admin: then saved', saved.includes( 'Saved: 2' ) && meta( simple, 'title_en' ) === 'Test booklet' && meta( simple, 'title_fr' ) === 'Cahier', saved );
 check( 'admin: the shop shows it', ( await ( await fetch( `${ base }/en/produkt/testheft/` ) ).text() ).includes( 'Test booklet' ) );
 check( 'admin: a wrong file is refused', ( await upload( 'a,b\n1,2\n', true ) ).includes( 'not a file with translations' ) );
+const draftAdmin = `${ base }/wp-admin/edit.php?post_type=product&page=linguacart-drafts`;
+check( 'admin: draft import can be checked without saving', ( await upload( draftFile, false, true ) ).includes( 'New drafts: 6' ) && waiting().length === 0 );
+check( 'admin: draft import reports separately and keeps existing translations', ( await upload( draftFile, true, true ) ).includes( 'Drafts saved: 6. Translations kept: 1' ) && waiting().length === 6 && meta( draftBook, 'title_en' ) === '' );
+await page.goto( draftAdmin );
+check( 'admin: CSV drafts can be reviewed without a key', await page.locator( '#linguacart-drafts tbody tr' ).count() === 6 && await page.locator( '#linguacart-make' ).count() === 0 );
+try {
+	for ( const [ locale, messages ] of Object.entries( packs ) ) {
+		php( `update_user_meta( 1, 'locale', '${ locale }' );` );
+		await page.goto( address );
+		check( `${ locale }: import/export controls use the admin language`, await page.locator( '.wrap > h1' ).innerText() === messages[ 'translation pages\x04Translations' ] && await page.locator( '[name="linguacart-export"]' ).inputValue() === messages[ 'Download the file' ] && await page.locator( '[name="linguacart-import"]' ).inputValue() === messages[ 'Read the file' ] );
+		check( `${ locale }: the missing column uses its translation context`, await page.locator( '#linguacart-missing-texts thead th' ).last().innerText() === messages[ 'translation pages\x04Missing' ] );
+		await page.goto( draftAdmin );
+		check( `${ locale }: waiting drafts and approval controls use the admin language`, ( await page.locator( '.wrap' ).innerText() ).includes( messages[ 'Waiting for review: %d' ].replace( '%d', '6' ) ) && await page.locator( '#approve' ).inputValue() === messages[ 'Save the ticked translations' ] );
+	}
+} finally {
+	php( `update_user_meta( 1, 'locale', 'en_US' );` );
+}
+await page.goto( draftAdmin );
+const draftLine = ( field ) => page.locator( '#linguacart-drafts tbody tr' ).filter( { hasText: `lc-csv-drafts, ${ field }, en` } );
+await draftLine( 'title' ).locator( 'textarea' ).fill( '<b>Checked CSV</b> {edition}' );
+await draftLine( 'short' ).locator( 'textarea' ).fill( '<em>Missing placeholder</em>' );
+for ( const field of [ 'title', 'short', 'long', 'detail_manufacturer', 'detail_responsible', 'detail_safety' ] ) {
+	await draftLine( field ).locator( 'input' ).check();
+}
+php( `wp_update_post( array( 'ID' => ${ draftBook }, 'post_content' => 'Changed while waiting' ) );
+	LinguaCart\\Translations::save_post( ${ draftBook }, 'detail_safety', 'en', 'Safety by hand' );` );
+await Promise.all( [ page.waitForNavigation(), page.click( '#approve' ) ] );
+const reviewResult = await page.locator( '#linguacart-drafts-result' ).innerText();
+check( 'admin: approval re-cleans CSV texts and accepts contact fields without a key', meta( draftBook, 'title_en' ) === 'Checked CSV {edition}' && meta( draftBook, 'detail_manufacturer_en' ) === 'Translated manufacturer\nAddress' && meta( draftBook, 'detail_responsible_en' ) === 'Translated responsible\nAddress', reviewResult );
+check( 'admin: changed originals and translations entered meanwhile discard CSV drafts', meta( draftBook, 'long_en' ) === '' && meta( draftBook, 'detail_safety_en' ) === 'Safety by hand' && reviewResult.includes( 'original or the language' ) && reviewResult.includes( 'translation by now' ), reviewResult );
+check( 'admin: placeholder refusal keeps the edited CSV draft and approves the others', waiting().length === 1 && waiting()[0].draft === '<em>Missing placeholder</em>' && meta( draftBook, 'short_en' ) === '' && reviewResult.includes( 'placeholders differ' ) && reviewResult.includes( 'Saved translations: 3' ), reviewResult );
 const post = ( request, form ) => request.post( `${ base }/wp-admin/admin-post.php`, { form, maxRedirects: 0 } );
-for ( const action of [ 'linguacart_export', 'linguacart_import' ] ) {
+for ( const action of [ 'linguacart_export', 'linguacart_import', 'linguacart_review_drafts', 'linguacart_make_drafts', 'linguacart_deepl_key' ] ) {
 	check( `admin: ${ action } needs a nonce`, ( await post( context.request, { action, _wpnonce: 'x' } ) ).status() === 403 );
 }
 php( `wp_insert_user( array( 'user_login' => 'autorin', 'user_pass' => 'author-local-only', 'user_email' => 'author@example.com', 'role' => 'author' ) );` );
 const author = await browser.newContext();
 await author.request.get( `${ base }/wp-login.php` );
 await author.request.post( `${ base }/wp-login.php`, { form: { log: 'autorin', pwd: 'author-local-only', testcookie: '1' } } );
-for ( const action of [ 'linguacart_export', 'linguacart_import' ] ) {
+for ( const action of [ 'linguacart_export', 'linguacart_import', 'linguacart_review_drafts', 'linguacart_make_drafts', 'linguacart_deepl_key' ] ) {
 	const nonce = await ( await author.request.get( `${ base }/wp-admin/admin-ajax.php?action=linguacart_test_nonce&for=${ action }` ) ).text();
 	check( `an author may not use ${ action }, even with a nonce`, ( await post( author.request, { action, _wpnonce: nonce } ) ).status() === 403 );
 }
 check( 'an author does not see the page', ( await author.request.get( address ) ).status() === 403 );
 check( 'visitors get no export', ( await ( await fetch( `${ base }/wp-admin/admin-post.php`, { method: 'POST', body: new URLSearchParams( { action: 'linguacart_export' } ) } ) ).text() ).includes( 'type,id' ) === false );
 php( `wp_delete_user( get_user_by( 'login', 'autorin' )->ID );` );
+
+// Managing WooCommerce alone does not grant the right to approve a product's draft.
+php( `$u = wp_insert_user( array( 'user_login' => 'lc-reviewer', 'user_pass' => 'review-local-only', 'user_email' => 'review@example.com', 'role' => 'subscriber' ) ); ( new WP_User( $u ) )->add_cap( 'manage_woocommerce' );` );
+const reviewer = await browser.newContext();
+await reviewer.request.get( `${ base }/wp-login.php` );
+await reviewer.request.post( `${ base }/wp-login.php`, { form: { log: 'lc-reviewer', pwd: 'review-local-only', testcookie: '1' } } );
+const reviewNonce = await ( await reviewer.request.get( `${ base }/wp-admin/admin-ajax.php?action=linguacart_test_nonce&for=linguacart_review_drafts` ) ).text();
+const waitingId = php( `echo array_key_first( get_option( 'linguacart_drafts' ) );` );
+await post( reviewer.request, { action: 'linguacart_review_drafts', _wpnonce: reviewNonce, 'take[]': waitingId, [ `text[${ waitingId }]` ]: 'Unauthorized {name}' } );
+check( 'admin: approval checks product rights again and keeps the draft unchanged on refusal', meta( draftBook, 'short_en' ) === '' && waiting()[0].draft === '<em>Missing placeholder</em>' );
+php( `wp_delete_user( get_user_by( 'login', 'lc-reviewer' )->ID );` );
+await reviewer.close();
+await page.goto( draftAdmin );
+await draftLine( 'short' ).locator( 'textarea' ).fill( '<strong>Corrected</strong> {name}' );
+await draftLine( 'short' ).locator( 'input' ).check();
+await Promise.all( [ page.waitForNavigation(), page.click( '#approve' ) ] );
+check( 'admin: correcting the placeholder allows the waiting CSV draft through', waiting().length === 0 && meta( draftBook, 'short_en' ) === '<strong>Corrected</strong> {name}' );
+
+// More than the queue limit, with long texts first: neither form size nor max_input_vars grows with the queue.
+const bulkIds = JSON.parse( php( `$ids = array(); for ( $i = 0; $i < 70; ++$i ) { $p = new WC_Product_Simple(); $p->set_name( "Bulk CSV $i" ); $p->set_regular_price( '5' ); $ids[] = $p->save(); } echo wp_json_encode( $ids );` ) );
+const bulkFile = write( bulkIds.map( ( id, i ) => ( { type: 'product', id, field: 'title', reference: `bulk-csv-${ i }`, original: `Bulk CSV ${ i }`, en: i === 0 ? 'L'.repeat( 100000 ) : `Bulk EN ${ i }`, fr: i === 0 ? 'M'.repeat( 100000 ) : `Bulk FR ${ i }`, it: i === 0 ? 'N'.repeat( 100000 ) : `Bulk IT ${ i }`, end: 'end' } ) ) );
+const bulkResult = load( bulkFile, '--drafts', '--apply' );
+check( 'CSV drafts: a full-shop import keeps 200 texts and names all ten excess texts', ! bulkResult.ok && bulkResult.out.includes( '200 drafts saved' ) && bulkResult.out.includes( '10 rows or texts not used' ) && bulkResult.out.includes( 'limit of 200' ) && waiting().length === 200, bulkResult.out.slice( -1800 ) );
+await page.goto( draftAdmin );
+const firstPageIds = await page.locator( '#linguacart-drafts input[type="checkbox"]' ).evaluateAll( ( boxes ) => boxes.map( ( box ) => box.value ) );
+check( 'admin: long drafts split the form by encoded size as well as field count', firstPageIds.length === 2 && await page.locator( '.linguacart-draft-pages a' ).count() > 0, String( firstPageIds.length ) );
+await page.locator( '#linguacart-drafts input[type="checkbox"]' ).evaluateAll( ( boxes ) => boxes.forEach( ( box ) => ( box.checked = true ) ) );
+await Promise.all( [ page.waitForNavigation(), page.click( '#approve' ) ] );
+check( 'admin: a page of long drafts saves without dropping other waiting texts', waiting().length === 198 && meta( bulkIds[0], 'title_en' ).length === 100000 && meta( bulkIds[0], 'title_fr' ).length === 100000 );
+const lastPage = await page.locator( '.linguacart-draft-pages a:not(.next)' ).last().getAttribute( 'href' );
+await page.goto( lastPage );
+const lastPageIds = await page.locator( '#linguacart-drafts input[type="checkbox"]' ).evaluateAll( ( boxes ) => boxes.map( ( box ) => box.value ) );
+check( 'admin: the final waiting drafts remain reachable on a bounded page', lastPageIds.length > 0 && lastPageIds.length <= 20 && lastPageIds.every( ( id ) => ! firstPageIds.includes( id ) ), String( lastPageIds.length ) );
+const resumed = load( bulkFile, '--drafts', '--apply' );
+check( 'CSV drafts: importing again takes freed places, keeps approved translations and reports waiting collisions', ! resumed.ok && resumed.out.includes( '2 drafts saved' ) && resumed.out.includes( '2 already there' ) && resumed.out.includes( 'draft is already waiting' ) && waiting().length === 200 && meta( bulkIds[0], 'title_en' ).length === 100000, resumed.out.slice( -1800 ) );
+php( `foreach ( array( ${ [ draftBook, ...bulkIds ].join( ',' ) } ) as $id ) { wp_delete_post( $id, true ); } delete_option( 'linguacart_drafts' );` );
 await browser.close();
 
 // The product CSV of WooCommerce carries the fields as meta columns, with "Export custom meta" ticked.
@@ -236,4 +361,5 @@ php( `wc_get_product( ${ books.id } )->delete( true ); wc_get_product( ${ books.
 	delete_term_meta( ${ brand }, '_linguacart_name_it' ); delete_term_meta( ${ category }, '_linguacart_name_fr' ); LinguaCart\\ShopTexts::save( 'checkout_privacy', 'en', '' ); LinguaCart\\Translations::save_label( wc_attribute_taxonomy_id_by_name( 'einband' ), 'fr', '' ); delete_option( 'woocommerce_checkout_privacy_policy_text' );` );
 const log = shell( [ 'sh', '-c', 'grep -i "linguacart" /tmp/debug.log | grep -v "Broken pipe" || true' ] );
 check( 'no PHP messages of the plugin', ! log.trim(), log.slice( 0, 800 ) );
+restoreLocale();
 done();

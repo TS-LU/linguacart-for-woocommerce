@@ -17,7 +17,7 @@ docker stop linguacart-m0
 `content.mjs` (translations), `checkout.mjs` (purchases and emails), `gateway-names.mjs` (payment methods of other plugins), `emails.mjs` (every customer email in
 every language), `paths.mjs` (the same email whatever sends it), `editions.mjs` (book editions), `editions-buy.mjs` (several
 editions in one order, with downloads), `editions-list.mjs` (the list of editions with quantities), `series.mjs` (series, book data), `editions-csp.mjs` (editions under a Content-Security-Policy), `conversion-page.mjs`, `conversion-rights.mjs` and
-`conversion-races.mjs` (conversion in the admin), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
+`conversion-stock.mjs` (stock of old orders, backorders and restore), `conversion-races.mjs` (conversion in the admin), `printed.mjs` (printed and digital editions in one order), `preorders.mjs` (printed
 pre-orders and external products), `orders.mjs` (pickup locations, orders entered in the admin), `exchange.mjs` (import and export), `drafts.mjs` (translation drafts, against a stand-in for DeepL), `hardening.mjs` (texts, saved states and files
 that come in another way), `cached-texts.mjs` (object cache, mini cart, shipping names) and `cache.mjs` (page cache), `report.mjs` (sales report and language wishes).
 They share one shop, so run them one after the other.

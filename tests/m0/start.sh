@@ -5,8 +5,40 @@ export WP_CLI_CACHE_DIR=/tmp/wp-cli
 url="http://127.0.0.1:${PORT:-8377}"
 wpc() { wp --allow-root --path=/var/www/html "$@"; }
 
-mysqld_safe --user=mysql >/tmp/mysqld.log 2>&1 &
-until mysqladmin ping --silent 2>/dev/null; do sleep 1; done
+mysql_error_log=/tmp/mariadb-error.log
+mysql_pid_file=/run/mysqld/mysqld.pid
+install -o mysql -g mysql -m 0644 /dev/null "$mysql_error_log"
+mysql_start_failed() {
+	echo "$1" >&2
+	for log in /tmp/mysqld.log "$mysql_error_log"; do
+		printf '\n%s:\n' "$log" >&2
+		cat "$log" >&2 || true
+	done
+	exit 1
+}
+mysqld_safe --user=mysql --skip-syslog --log-error="$mysql_error_log" --pid-file="$mysql_pid_file" >/tmp/mysqld.log 2>&1 &
+mysql_safe_pid=$!
+mysql_server_pid=
+mysql_deadline=$((SECONDS + 240))
+while true; do
+	if ! kill -0 "$mysql_safe_pid" 2>/dev/null; then
+		mysql_start_failed 'mysqld_safe exited before MariaDB became ready.'
+	fi
+	# Keep the first server PID so an automatic restart cannot hide its exit.
+	if [ -z "$mysql_server_pid" ] && [ -s "$mysql_pid_file" ]; then
+		mysql_server_pid=$(cat "$mysql_pid_file" 2>/dev/null) || mysql_server_pid=
+	fi
+	if [ -n "$mysql_server_pid" ] && ! kill -0 "$mysql_server_pid" 2>/dev/null; then
+		mysql_start_failed 'mariadbd exited before MariaDB became ready.'
+	fi
+	if mysqladmin ping --silent >/dev/null 2>&1; then
+		break
+	fi
+	if (( SECONDS >= mysql_deadline )); then
+		mysql_start_failed 'MariaDB did not become ready within 240 seconds.'
+	fi
+	sleep 1
+done
 mysql -e "CREATE DATABASE wp; CREATE USER 'wp'@'localhost' IDENTIFIED BY 'wp'; GRANT ALL ON wp.* TO 'wp'@'localhost';"
 
 cd /var/www/html

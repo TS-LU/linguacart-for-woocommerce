@@ -188,6 +188,18 @@ final class Conversion {
 				return $this->edition->get_stock_quantity( $context );
 			}
 
+			public function get_backorders( $context = 'view' ) {
+				return $this->edition->get_backorders( $context );
+			}
+
+			public function get_stock_status( $context = 'view' ) {
+				return $this->edition->get_stock_status( $context );
+			}
+
+			public function get_low_stock_amount( $context = 'view' ) {
+				return $this->edition->get_low_stock_amount( $context );
+			}
+
 			public function get_stock_managed_by_id() {
 				return $this->edition->get_id();
 			}
@@ -637,14 +649,18 @@ final class Conversion {
 	private static function put_back( int $product_id ): void {
 		$backup             = self::backup( $product_id );
 		$backup['complete'] = false;
+		$editions           = self::editions( $product_id );
 		$edition            = self::stock_edition( $product_id );
-		if ( $edition && ! empty( $backup['properties']['manage_stock'] ) ) {
+		$product            = wc_get_product( $product_id );
+		// With editions still present the book has not been emptied by an earlier way back.
+		$stock = $edition ?? ( $editions && $product && true === $product->get_manage_stock( 'edit' ) ? $product : null );
+		if ( $stock && ! empty( $backup['properties']['manage_stock'] ) ) {
 			// Save the current stock before deleting its owner, also for an interrupted way back.
-			$backup['properties']['stock_quantity'] = $edition->get_stock_quantity( 'edit' );
-			$backup['properties']['stock_status']   = $edition->get_stock_status( 'edit' );
+			$backup['properties']['stock_quantity'] = $stock->get_stock_quantity( 'edit' );
+			$backup['properties']['stock_status']   = $stock->get_stock_status( 'edit' );
 		}
 		self::saving( static fn() => update_post_meta( $product_id, self::BACKUP, wp_slash( $backup ) ) );
-		foreach ( self::editions( $product_id ) as $edition ) {
+		foreach ( $editions as $edition ) {
 			$variation = wc_get_product( $edition );
 			if ( $variation ) {
 				$variation->delete( true );

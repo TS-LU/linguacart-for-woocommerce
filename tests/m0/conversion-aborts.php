@@ -31,14 +31,14 @@ $folder = wp_upload_dir()['basedir'] . '/woocommerce_uploads';
 file_put_contents( "$folder/abbruch.epub", 'FILE abbruch' );
 $attributes = array( 'pa_book-language' => 'de', 'pa_format' => 'e-book' );
 $count      = 0;
-$book       = static function () use ( &$count ): int {
+$book       = static function ( int $quantity = 5 ) use ( &$count ): int {
 	++$count;
 	$download = new WC_Product_Download();
 	$download->set_id( wp_generate_uuid4() );
 	$download->set_name( 'EPUB' );
 	$download->set_file( wp_upload_dir()['baseurl'] . '/woocommerce_uploads/abbruch.epub' );
 	$product = new WC_Product_Simple();
-	$product->set_props( array( 'name' => "Abbruch $count", 'regular_price' => '12.90', 'sale_price' => '9.90', 'sku' => "ABBRUCH-$count", 'global_unique_id' => (string) ( 9790000000000 + $count ), 'virtual' => true, 'downloadable' => true, 'manage_stock' => true, 'stock_quantity' => 5 ) );
+	$product->set_props( array( 'name' => "Abbruch $count", 'regular_price' => '12.90', 'sale_price' => '9.90', 'sku' => "ABBRUCH-$count", 'global_unique_id' => (string) ( 9790000000000 + $count ), 'virtual' => true, 'downloadable' => true, 'manage_stock' => true, 'stock_quantity' => $quantity ) );
 	$product->set_downloads( array( $download ) );
 	$id = $product->save();
 	update_post_meta( $id, '_test_release', '2027-01-01' );
@@ -64,13 +64,14 @@ $offers = static function ( int $id ): array {
 	}
 	return $list;
 };
-$converted = static function ( int $id, string $sku ) use ( $offers ): bool {
+$converted = static function ( int $id, string $sku, int $quantity = 5 ) use ( $offers ): bool {
 	global $wpdb;
 	$editions = Conversion::editions( $id );
 	$edition  = 1 === count( $editions ) ? wc_get_product( $editions[0] ) : null;
 	return $edition && array( "9.90/1/$sku" ) === $offers( $id ) && 'variable' === wc_get_product( $id )->get_type() && '' === wc_get_product( $id )->get_sku()
 		&& '2027-01-01' === get_post_meta( $edition->get_id(), '_test_release', true ) && ! get_post_meta( $id, '_test_release' ) && ! get_post_meta( $id, '_downloadable_files' )
-		&& 5 === $edition->get_stock_quantity() && 9.9 === (float) $wpdb->get_var( "SELECT min_price FROM {$wpdb->prefix}wc_product_meta_lookup WHERE product_id = $id" );
+		&& $quantity === $edition->get_stock_quantity() && ( $quantity ? 'instock' : 'outofstock' ) === $edition->get_stock_status()
+		&& 9.9 === (float) $wpdb->get_var( "SELECT min_price FROM {$wpdb->prefix}wc_product_meta_lookup WHERE product_id = $id" );
 };
 $attempt = static function ( callable $action, ?int $writes = null ) use ( &$left, &$write ): string {
 	$write = 0;
@@ -129,6 +130,58 @@ foreach ( array( 'convert', 'restore' ) as $first ) {
 			}
 		}
 		$report( "$first stopped, then $then", $wrong, $stop );
+	}
+}
+
+// Stock management moved back to the book after conversion. Every stop must keep its newer stock,
+// whether the next attempt finishes the way back or converts again, including a sold-out book.
+foreach ( array( 3, 0 ) as $quantity ) {
+	foreach ( array( 'convert', 'restore' ) as $then ) {
+		$wrong = array();
+		for ( $stop = 0; $stop < 400; $stop++ ) {
+			$id      = $book( $quantity );
+			$sku     = "ABBRUCH-$count";
+			$before  = $state( $id );
+			// Keep the expected final state above, but let conversion save five, not the later stock.
+			$product = wc_get_product( $id );
+			$product->set_stock_quantity( 5 );
+			$product->save();
+			$edition = wc_get_product( Conversion::convert( $id, $attributes ) );
+			$edition->set_manage_stock( false );
+			$edition->save();
+			$product = wc_get_product( $id );
+			$product->set_manage_stock( true );
+			$product->set_stock_quantity( $quantity );
+			$product->save();
+			$untouched = $state( $id );
+			$error     = $attempt( static fn() => Conversion::restore( $id ), $stop );
+			if ( array_diff( $offers( $id ), array( "9.90/1/$sku" ) ) ) {
+				$wrong[] = "stop $stop: sells " . implode( ' ', $offers( $id ) );
+			}
+			if ( 'convert' === $then ) {
+				$again = $attempt( static fn() => Conversion::convert( $id, $attributes ) );
+				if ( '' === $again ) {
+					if ( ! $converted( $id, $sku, $quantity ) ) {
+						$wrong[] = "stop $stop: not converted with stock $quantity " . $state( $id );
+					}
+				} elseif ( ! str_contains( $again, 'converted before' ) || $state( $id ) !== $untouched ) {
+					// Before the first write, conversion must still refuse the untouched converted book.
+					$wrong[] = "stop $stop: again $again " . $state( $id );
+				}
+			}
+			$again = $attempt( static fn() => Conversion::restore( $id ) );
+			if ( '' !== $again && ! str_contains( $again, 'was not converted' ) ) {
+				$wrong[] = "stop $stop: restore $again";
+			}
+			if ( $state( $id ) !== $before || array( "9.90/1/$sku" ) !== $offers( $id ) ) {
+				$wrong[] = "stop $stop: stock $quantity not kept " . $state( $id ) . ' instead of ' . $before;
+			}
+			wc_get_product( $id )->delete( true );
+			if ( '' === $error ) {
+				break;
+			}
+		}
+		$report( "restore stopped with stock $quantity at the book, then $then", $wrong, $stop );
 	}
 }
 
